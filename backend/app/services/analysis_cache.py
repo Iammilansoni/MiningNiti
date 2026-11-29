@@ -37,6 +37,7 @@ _TTL_SECONDS = 7 * 24 * 60 * 60  # 7 days
 _REQUIRED_SECTIONS = ("classification", "safety", "entities", "summary")
 
 # Mirrors the optional-Redis pattern used in app/api/v1/analytics.py.
+_client: Optional[redis.Redis]
 try:
     _client = redis.Redis.from_url(
         settings.REDIS_URL, decode_responses=True, socket_timeout=1

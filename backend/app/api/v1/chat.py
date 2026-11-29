@@ -24,6 +24,7 @@ from app.schemas.chat import (
     ChatSessionDetailResponse,
     ChatSessionResponse,
     ChatSessionUpdateRequest,
+    ChatSource,
 )
 from app.services.chat_service import CHAT_MODEL, ChatService
 
@@ -126,14 +127,14 @@ async def get_chat_session(
     )
 
     if not session:
-        raise NotFoundError("Chat session", session_id)
+        raise NotFoundError("Chat session", str(session_id))
 
     messages = [
         ChatMessageResponse(
             id=str(msg.id),
             role=msg.role,
             content=msg.content,
-            sources=msg.sources or [],
+            sources=[ChatSource(**s) for s in (msg.sources or [])],
             created_at=msg.created_at,
             model_used=msg.model_used,
             response_time_ms=msg.response_time_ms,
@@ -170,7 +171,7 @@ async def update_chat_session(
     )
 
     if not session:
-        raise NotFoundError("Chat session", session_id)
+        raise NotFoundError("Chat session", str(session_id))
 
     if request.title is not None:
         session.title = request.title
@@ -185,7 +186,7 @@ async def update_chat_session(
         id=str(session.id),
         title=session.title,
         message_count=len(session.messages),
-        document_context=session.document_context,
+        document_context=session.document_context or [],
         created_at=session.created_at,
         updated_at=session.updated_at,
     )
@@ -207,14 +208,14 @@ async def delete_chat_session(
     )
 
     if not session:
-        raise NotFoundError("Chat session", session_id)
+        raise NotFoundError("Chat session", str(session_id))
 
     # Audit log
     audit = create_audit_log(
         action=AuditAction.CHAT_DELETE.value,
         user_id=user_id,
         resource_type="chat_session",
-        resource_id=session_id,
+        resource_id=str(session_id),
     )
     db.add(audit)
 
@@ -278,7 +279,9 @@ async def send_message(
             id=str(assistant_message.id),
             role="assistant",
             content=ai_response,
-            sources=sources if request.include_sources else [],
+            sources=(
+                [ChatSource(**s) for s in sources] if request.include_sources else []
+            ),
             created_at=assistant_message.created_at,
             model_used=CHAT_MODEL,
             response_time_ms=response_time_ms,

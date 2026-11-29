@@ -5,6 +5,7 @@ Dashboard statistics and mining intelligence metrics
 
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func
@@ -40,6 +41,7 @@ import redis
 from app.config import settings
 
 # Optional Redis client
+redis_client: Optional[redis.Redis]
 try:
     redis_client = redis.Redis.from_url(
         settings.REDIS_URL, decode_responses=True, socket_timeout=1
@@ -133,7 +135,7 @@ async def get_dashboard_stats(
         .all()
     )
 
-    total_categorized = sum(c.count for c in category_counts)
+    total_categorized = sum(int(count) for _cat, count in category_counts)
     categories = [
         CategoryCount(
             category=cat.value if cat else "other",
@@ -378,7 +380,7 @@ async def get_recent_violations(
         .all()
     )
 
-    violations = []
+    violations: List[Dict[str, Any]] = []
     for doc in docs:
         hazards = doc.hazards_detected or []
         if isinstance(hazards, list):

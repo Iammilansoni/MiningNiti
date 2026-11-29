@@ -26,13 +26,13 @@ try:
     _HAS_JWT = True
 except (ImportError, Exception):
     _HAS_JWT = False
-    jwt = None
-    PyJWK = None
+    jwt = None  # type: ignore[assignment]
+    PyJWK = None  # type: ignore[misc,assignment]
 
-    class InvalidTokenError(Exception):
+    class InvalidTokenError(Exception):  # type: ignore[no-redef]
         pass
 
-    class ExpiredSignatureError(InvalidTokenError):
+    class ExpiredSignatureError(InvalidTokenError):  # type: ignore[no-redef]
         pass
 
 

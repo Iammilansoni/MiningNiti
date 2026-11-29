@@ -8,17 +8,21 @@ compliance matrices with citations.
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from sqlalchemy import JSON, Column, DateTime
+from sqlalchemy import JSON, DateTime
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 JSONB = JSON().with_variant(PG_JSONB, "postgresql")
-from sqlalchemy.orm import relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.document import Document
 
 
 class AuditStatus(str, Enum):
@@ -39,27 +43,29 @@ class ComplianceAudit(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "compliance_audits"
 
     # Owner
-    user_id = Column(
+    user_id: Mapped[str] = mapped_column(
         String(255),
         ForeignKey("users.clerk_user_id"),
         nullable=False,
         index=True,
     )
 
-    title = Column(String(500), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
 
     # The regulatory document being audited against
-    regulation_doc_id = Column(
+    regulation_doc_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("documents.id"),
         nullable=False,
     )
 
     # List of operational document UUIDs being audited
-    operational_doc_ids = Column(JSONB, nullable=False, default=list)
+    operational_doc_ids: Mapped[List[str]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
 
     # Status
-    status = Column(
+    status: Mapped[AuditStatus] = mapped_column(
         SQLEnum(AuditStatus),
         default=AuditStatus.PENDING,
         nullable=False,
@@ -67,28 +73,30 @@ class ComplianceAudit(Base, UUIDMixin, TimestampMixin):
     )
 
     # Aggregate stats
-    total_clauses = Column(Integer, nullable=True)
-    processed_clauses = Column(Integer, default=0, nullable=False)
-    compliant_count = Column(Integer, nullable=True)
-    gap_count = Column(Integer, nullable=True)
-    missing_count = Column(Integer, nullable=True)
+    total_clauses: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    processed_clauses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    compliant_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    gap_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    missing_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # Clauses excluded from scoring as pure definitions/gazette-masthead/
     # table-of-contents content — see clause_filter.py. Counted separately
     # from missing_count because they were never a real compliance gap, and
     # excluded from overall_score's denominator for the same reason.
-    not_applicable_count = Column(Integer, nullable=True)
-    overall_score = Column(Float, nullable=True)  # 0-100, excludes not_applicable
+    not_applicable_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    overall_score: Mapped[Optional[float]] = mapped_column(
+        Float, nullable=True
+    )  # 0-100, excludes not_applicable
 
-    processing_error = Column(Text, nullable=True)
-    completed_at = Column(DateTime, nullable=True)
+    processing_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # Relationships
-    rows = relationship(
+    rows: Mapped[List["ComplianceMatrixRow"]] = relationship(
         "ComplianceMatrixRow",
         back_populates="audit",
         cascade="all, delete-orphan",
     )
-    regulation_doc = relationship(
+    regulation_doc: Mapped["Document"] = relationship(
         "Document",
         foreign_keys=[regulation_doc_id],
     )
@@ -132,31 +140,37 @@ class ComplianceMatrixRow(Base, UUIDMixin):
 
     __tablename__ = "compliance_matrix_rows"
 
-    audit_id = Column(
+    audit_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("compliance_audits.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
-    clause_index = Column(Integer, nullable=False)
-    clause_text = Column(Text, nullable=False)
-    section_title = Column(String(500), nullable=True)
+    clause_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    clause_text: Mapped[str] = mapped_column(Text, nullable=False)
+    section_title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     # compliant | gap | missing | not_applicable
-    status = Column(String(50), nullable=False)
-    assessment = Column(Text, nullable=False)  # LLM explanation
-    confidence = Column(Float, nullable=False)  # 0.0-1.0
+    status: Mapped[str] = mapped_column(String(50), nullable=False)
+    assessment: Mapped[str] = mapped_column(Text, nullable=False)  # LLM explanation
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)  # 0.0-1.0
 
     # Evidence chunks that informed the assessment
-    evidence_chunks = Column(JSONB, nullable=True)
+    evidence_chunks: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(
+        JSONB, nullable=True
+    )
     # Structure: [{"chunk_text": "...", "document_title": "...",
     #              "page_numbers": [12,13], "relevance_score": 0.87}]
 
-    recommendations = Column(JSONB, nullable=True)  # list of strings
+    recommendations: Mapped[Optional[List[str]]] = mapped_column(
+        JSONB, nullable=True
+    )  # list of strings
 
     # Relationship
-    audit = relationship("ComplianceAudit", back_populates="rows")
+    audit: Mapped["ComplianceAudit"] = relationship(
+        "ComplianceAudit", back_populates="rows"
+    )
 
     def __repr__(self):
         return f"<ComplianceMatrixRow clause={self.clause_index} status={self.status}>"

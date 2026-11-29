@@ -26,11 +26,13 @@ from app.models.document import (
 from app.models.user import User
 from app.schemas.document import (
     DocumentAnalysisResponse,
+    DocumentAnalysisResult,
     DocumentCreate,
     DocumentListResponse,
     DocumentResponse,
-    DocumentUploadResponse,
 )
+from app.schemas.document import DocumentStatus as SchemaDocumentStatus
+from app.schemas.document import DocumentUploadResponse
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +147,7 @@ async def create_document(
         id=str(document.id),
         title=document.title,
         file_name=document.file_name,
-        status=DocumentStatus.PENDING,
+        status=SchemaDocumentStatus.PENDING,
         job_id=str(document.id),  # Using doc ID as job ID for now
         message="Document uploaded successfully. AI analysis queued.",
     )
@@ -167,7 +169,7 @@ async def get_document(
     )
 
     if not document:
-        raise NotFoundError("Document", document_id)
+        raise NotFoundError("Document", str(document_id))
 
     return DocumentResponse(**document.to_dict())
 
@@ -198,7 +200,7 @@ async def get_document_file(
     )
 
     if not document:
-        raise NotFoundError("Document", document_id)
+        raise NotFoundError("Document", str(document_id))
 
     from fastapi.responses import Response
 
@@ -270,7 +272,7 @@ async def delete_document(
     )
 
     if not document:
-        raise NotFoundError("Document", document_id)
+        raise NotFoundError("Document", str(document_id))
 
     file_url = document.file_url
 
@@ -311,28 +313,30 @@ async def get_document_analysis(
     )
 
     if not document:
-        raise NotFoundError("Document", document_id)
+        raise NotFoundError("Document", str(document_id))
 
     if document.status != DocumentStatus.COMPLETED:
         return DocumentAnalysisResponse(
             document_id=str(document.id), status=document.status.value, analysis=None
         )
 
-    analysis = {
-        "category": document.category,
-        "subcategory": document.subcategory,
-        "classification_confidence": document.classification_confidence,
-        "summary": document.summary,
-        "key_points": document.key_points or [],
-        "safety_score": document.safety_score,
-        "compliance_status": document.compliance_status,
-        "hazards_detected": document.hazards_detected or [],
-        "safety_recommendations": document.safety_recommendations or [],
-        "entities": {
+    analysis = DocumentAnalysisResult(
+        category=document.category.value if document.category else None,
+        subcategory=document.subcategory,
+        classification_confidence=document.classification_confidence,
+        summary=document.summary,
+        key_points=document.key_points or [],
+        safety_score=document.safety_score,
+        compliance_status=(
+            document.compliance_status.value if document.compliance_status else None
+        ),
+        hazards_detected=document.hazards_detected or [],
+        safety_recommendations=document.safety_recommendations or [],
+        entities={
             k: v if isinstance(v, list) else []
             for k, v in (document.entities or {}).items()
         },
-    }
+    )
 
     return DocumentAnalysisResponse(
         document_id=str(document.id), status="completed", analysis=analysis
@@ -355,7 +359,7 @@ async def reanalyze_document(
     )
 
     if not document:
-        raise NotFoundError("Document", document_id)
+        raise NotFoundError("Document", str(document_id))
 
     # Reset status and clear stale errors before re-queuing
     document.status = DocumentStatus.PENDING

@@ -30,7 +30,7 @@ try:
 except ImportError:
     _HAS_LANGSMITH = False
 
-    def traceable(func=None, **kwargs):  # type: ignore[misc]
+    def traceable(func=None, **kwargs):  # type: ignore[no-redef,misc]
         """No-op fallback when langsmith is not installed."""
         if func is not None:
             return func
@@ -57,20 +57,16 @@ async def vector_search(
     Pure pgvector cosine similarity search.
     Returns chunks ranked by vector distance.
     """
-    doc_filter = ""
     params: Dict[str, Any] = {
         "user_id": user_id,
         "embedding": query_embedding,
         "top_k": top_k,
         "threshold": settings.SIMILARITY_THRESHOLD,
         "doc_status": db_status(DocumentStatus.COMPLETED),
+        "doc_ids": document_ids or None,
     }
 
-    if document_ids:
-        doc_filter = "AND d.id = ANY(CAST(:doc_ids AS uuid[]))"
-        params["doc_ids"] = document_ids
-
-    sql = text(f"""
+    sql = text("""
         SELECT
             de.id,
             de.chunk_text,
@@ -87,7 +83,7 @@ async def vector_search(
         JOIN documents d ON d.id = de.document_id
         WHERE d.user_id = :user_id
           AND d.status = :doc_status
-          {doc_filter}
+          AND (CAST(:doc_ids AS uuid[]) IS NULL OR d.id = ANY(CAST(:doc_ids AS uuid[])))
           AND (1 - (de.embedding <=> CAST(:embedding AS vector))) >= :threshold
         ORDER BY de.embedding <=> CAST(:embedding AS vector)
         LIMIT :top_k
@@ -135,10 +131,35 @@ async def vector_search(
 # are reduced to ordinary quoted lexemes rather than parsed as operators.
 # A query of only stopwords yields NULL, and `chunk_tsv @@ NULL` is NULL, so
 # the search correctly returns nothing instead of raising.
-_OR_TSQUERY = """
-    (SELECT to_tsquery('english', string_agg(quote_literal(lex), ' | '))
-     FROM unnest(tsvector_to_array(to_tsvector('english', :query_text))) AS lex)
-"""
+_FULLTEXT_SEARCH_SQL = text("""
+    WITH q AS (
+        SELECT (
+            SELECT to_tsquery('english', string_agg(quote_literal(lex), ' | '))
+            FROM unnest(tsvector_to_array(to_tsvector('english', :query_text))) AS lex
+        ) AS tsq
+    )
+    SELECT
+        de.id,
+        de.chunk_text,
+        de.page_numbers,
+        de.section_title,
+        de.start_page,
+        de.chunk_index,
+        d.id AS document_id,
+        d.title AS document_title,
+        d.file_name,
+        d.file_url,
+        ts_rank_cd(de.chunk_tsv, q.tsq) AS lexical_score
+    FROM document_embeddings de
+    JOIN documents d ON d.id = de.document_id
+    CROSS JOIN q
+    WHERE d.user_id = :user_id
+      AND d.status = :doc_status
+      AND (CAST(:doc_ids AS uuid[]) IS NULL OR d.id = ANY(CAST(:doc_ids AS uuid[])))
+      AND de.chunk_tsv @@ q.tsq
+    ORDER BY lexical_score DESC
+    LIMIT :top_k
+""")
 
 
 def fulltext_search(
@@ -159,42 +180,14 @@ def fulltext_search(
     query terms occur close together. This is not BM25 — true BM25 needs an
     extension like pg_search; the name is accurate on purpose.
     """
-    doc_filter = ""
     params: Dict[str, Any] = {
         "user_id": user_id,
         "query_text": query_text,
         "top_k": top_k,
         "doc_status": db_status(DocumentStatus.COMPLETED),
+        "doc_ids": document_ids or None,
     }
-
-    if document_ids:
-        doc_filter = "AND d.id = ANY(CAST(:doc_ids AS uuid[]))"
-        params["doc_ids"] = document_ids
-
-    sql = text(f"""
-        WITH q AS (SELECT {_OR_TSQUERY} AS tsq)
-        SELECT
-            de.id,
-            de.chunk_text,
-            de.page_numbers,
-            de.section_title,
-            de.start_page,
-            de.chunk_index,
-            d.id AS document_id,
-            d.title AS document_title,
-            d.file_name,
-            d.file_url,
-            ts_rank_cd(de.chunk_tsv, q.tsq) AS lexical_score
-        FROM document_embeddings de
-        JOIN documents d ON d.id = de.document_id
-        CROSS JOIN q
-        WHERE d.user_id = :user_id
-          AND d.status = :doc_status
-          {doc_filter}
-          AND de.chunk_tsv @@ q.tsq
-        ORDER BY lexical_score DESC
-        LIMIT :top_k
-    """)
+    sql = _FULLTEXT_SEARCH_SQL
 
     try:
         rows = db.execute(sql, params).fetchall()
@@ -226,7 +219,7 @@ def fulltext_search(
 def reciprocal_rank_fusion(
     list_a: List[Dict[str, Any]],
     list_b: List[Dict[str, Any]],
-    k: int = None,
+    k: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """
     Reciprocal Rank Fusion (RRF) combines two ranked lists.
@@ -244,7 +237,7 @@ def reciprocal_rank_fusion(
     if k is None:
         k = settings.RRF_K
 
-    scores = defaultdict(float)
+    scores: dict[str, float] = defaultdict(float)
     all_items = {}
 
     for rank, item in enumerate(list_a):
@@ -269,7 +262,7 @@ async def hybrid_search(
     db: Session,
     user_id: str,
     document_ids: Optional[List[str]] = None,
-    top_k: int = None,
+    top_k: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """
     Hybrid search combining dense vector similarity with lexical full-text

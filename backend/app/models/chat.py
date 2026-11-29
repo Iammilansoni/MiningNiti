@@ -5,15 +5,19 @@ Chat sessions and messages with RAG context
 
 import uuid
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 JSONB = JSON().with_variant(PG_JSONB, "postgresql")
-from sqlalchemy.orm import relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
 class ChatSession(Base, UUIDMixin, TimestampMixin):
@@ -25,25 +29,29 @@ class ChatSession(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "chat_sessions"
 
     # Owner
-    user_id = Column(
+    user_id: Mapped[str] = mapped_column(
         String(255), ForeignKey("users.clerk_user_id"), nullable=False, index=True
     )
 
     # Session info
-    title = Column(String(500), nullable=False, default="New Chat")
+    title: Mapped[str] = mapped_column(String(500), nullable=False, default="New Chat")
 
     # Context - selected documents for this session
-    document_context = Column(JSONB, default=list)  # List of document IDs
+    document_context: Mapped[Optional[List[str]]] = mapped_column(
+        JSONB, default=list
+    )  # List of document IDs
 
     # Custom prompt if set
-    system_prompt = Column(Text, nullable=True)
+    system_prompt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Metadata
-    metadata_ = Column("metadata", JSONB, default=dict)
+    metadata_: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        "metadata", JSONB, default=dict
+    )
 
     # Relationships
-    user = relationship("User", back_populates="chat_sessions")
-    messages = relationship(
+    user: Mapped["User"] = relationship("User", back_populates="chat_sessions")
+    messages: Mapped[List["ChatMessage"]] = relationship(
         "ChatMessage",
         back_populates="session",
         cascade="all, delete-orphan",
@@ -85,7 +93,7 @@ class ChatMessage(Base, UUIDMixin):
     __tablename__ = "chat_messages"
 
     # Parent session
-    session_id = Column(
+    session_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("chat_sessions.id", ondelete="CASCADE"),
         nullable=False,
@@ -93,11 +101,13 @@ class ChatMessage(Base, UUIDMixin):
     )
 
     # Message content
-    role = Column(String(20), nullable=False)  # "user" or "assistant"
-    content = Column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(
+        String(20), nullable=False
+    )  # "user" or "assistant"
+    content: Mapped[str] = mapped_column(Text, nullable=False)
 
     # RAG sources - documents/chunks used for this response
-    sources = Column(JSONB, default=[])
+    sources: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(JSONB, default=[])
     # Structure:
     # [
     #   {
@@ -110,15 +120,21 @@ class ChatMessage(Base, UUIDMixin):
     # ]
 
     # AI metadata
-    model_used = Column(String(100), nullable=True)
-    tokens_used = Column(JSONB, nullable=True)  # {"input": 100, "output": 50}
-    response_time_ms = Column(Integer, nullable=True)
+    model_used: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    tokens_used: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        JSONB, nullable=True
+    )  # {"input": 100, "output": 50}
+    response_time_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # Timestamp
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
 
     # Relationships
-    session = relationship("ChatSession", back_populates="messages")
+    session: Mapped["ChatSession"] = relationship(
+        "ChatSession", back_populates="messages"
+    )
 
     def __repr__(self):
         return f"<ChatMessage {self.role}: {self.content[:30]}...>"

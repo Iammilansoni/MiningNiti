@@ -32,9 +32,9 @@ try:
     _HAS_ASYNC_SA = True
 except (ImportError, Exception):
     _HAS_ASYNC_SA = False
-    AsyncSession = Any
-    async_sessionmaker = None
-    create_async_engine = None
+    AsyncSession = Any  # type: ignore[misc,assignment]
+    async_sessionmaker = None  # type: ignore[misc,assignment]
+    create_async_engine = None  # type: ignore[assignment]
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool, QueuePool
 
@@ -119,8 +119,8 @@ def _is_transaction_pooler(url: str) -> bool:
 
 ASYNC_DATABASE_URL = _async_url(settings.DATABASE_URL)
 
-_async_connect_args = dict(connect_args)
-_async_engine_args = dict(engine_args)
+_async_connect_args: dict[str, Any] = dict(connect_args)
+_async_engine_args: dict[str, Any] = dict(engine_args)
 
 if ASYNC_DATABASE_URL.startswith("postgresql+psycopg"):
     if _is_transaction_pooler(ASYNC_DATABASE_URL):
@@ -134,7 +134,9 @@ elif ASYNC_DATABASE_URL.startswith("sqlite"):
     _async_engine_args = {"echo": False}
     _async_connect_args = {}
 
-if _HAS_ASYNC_SA:
+async_engine: Any = None
+AsyncSessionLocal: Any = None
+if _HAS_ASYNC_SA and create_async_engine is not None and async_sessionmaker is not None:
     try:
         async_engine = create_async_engine(
             ASYNC_DATABASE_URL,
@@ -156,9 +158,6 @@ if _HAS_ASYNC_SA:
         logger.warning(f"Could not initialize async database engine: {e}")
         async_engine = None
         AsyncSessionLocal = None
-else:
-    async_engine = None
-    AsyncSessionLocal = None
 
 
 # Connection event listeners for debugging

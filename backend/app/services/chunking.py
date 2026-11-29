@@ -164,8 +164,8 @@ class ChunkingService:
 
     def __init__(
         self,
-        chunk_size: int = None,  # words per chunk
-        chunk_overlap: int = None,  # words of overlap
+        chunk_size: Optional[int] = None,  # words per chunk
+        chunk_overlap: Optional[int] = None,  # words of overlap
         min_chunk_words: int = 20,  # skip chunks smaller than this
     ):
         self.chunk_size = chunk_size or settings.CHUNK_SIZE  # default: 1000

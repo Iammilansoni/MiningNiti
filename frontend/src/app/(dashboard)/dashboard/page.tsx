@@ -1,4 +1,5 @@
 import { WelcomeHeader } from '@/components/dashboard/welcome-header';
+import { BackendWakeBanner } from '@/components/dashboard/backend-wake-banner';
 import { KPIGrid } from '@/components/dashboard/kpi-grid';
 import { RecentDocumentsTable } from '@/components/dashboard/recent-documents-table';
 import { QuickActions } from '@/components/dashboard/quick-actions';
@@ -8,6 +9,7 @@ export default function DashboardPage() {
   return (
     <div className="min-w-0 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <WelcomeHeader />
+      <BackendWakeBanner />
       <KPIGrid />
       
       <div className="grid gap-4 lg:grid-cols-3 min-w-0">

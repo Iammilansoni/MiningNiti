@@ -88,6 +88,17 @@ class DocumentUploadResponse(BaseModel):
     message: str = "Document uploaded successfully. Processing started."
 
 
+def _empty_entities() -> Dict[str, List[str]]:
+    return {
+        "equipment": [],
+        "chemicals": [],
+        "locations": [],
+        "personnel": [],
+        "dates": [],
+        "regulations": [],
+    }
+
+
 class DocumentAnalysisResult(BaseModel):
     """AI analysis results for a document"""
 
@@ -108,16 +119,7 @@ class DocumentAnalysisResult(BaseModel):
     reasoning: Optional[Dict[str, Any]] = None
 
     # Entities
-    entities: Dict[str, List[str]] = Field(
-        default_factory=lambda: {
-            "equipment": [],
-            "chemicals": [],
-            "locations": [],
-            "personnel": [],
-            "dates": [],
-            "regulations": [],
-        }
-    )
+    entities: Dict[str, List[str]] = Field(default_factory=_empty_entities)
 
 
 class DocumentResponse(BaseModel):

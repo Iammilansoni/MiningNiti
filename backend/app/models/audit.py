@@ -6,10 +6,12 @@ Enterprise compliance logging for all user actions
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
+from typing import Any, Dict, Optional
 
-from sqlalchemy import JSON, Column, DateTime, String, Text
+from sqlalchemy import JSON, DateTime, String, Text
 from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
 
 JSONB = JSON().with_variant(PG_JSONB, "postgresql")
 
@@ -52,19 +54,21 @@ class AuditLog(Base, UUIDMixin):
     __tablename__ = "audit_logs"
 
     # Who
-    user_id = Column(
+    user_id: Mapped[Optional[str]] = mapped_column(
         String(255), nullable=True, index=True
     )  # Nullable for system events
-    user_email = Column(String(255), nullable=True)
+    user_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     # What
-    action = Column(String(100), nullable=False, index=True)
-    resource_type = Column(String(50), nullable=True)  # document, chat, user
-    resource_id = Column(String(255), nullable=True)
+    action: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    resource_type: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True
+    )  # document, chat, user
+    resource_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     # Details
-    description = Column(Text, nullable=True)
-    details = Column(JSONB, default={})
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    details: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, default={})
     # Example details:
     # {
     #   "file_name": "safety_manual.pdf",
@@ -73,15 +77,19 @@ class AuditLog(Base, UUIDMixin):
     # }
 
     # When
-    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
 
     # Where
-    ip_address = Column(String(50), nullable=True)
-    user_agent = Column(Text, nullable=True)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    user_agent: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Outcome
-    success = Column(String(10), default="true")  # true, false, partial
-    error_message = Column(Text, nullable=True)
+    success: Mapped[Optional[str]] = mapped_column(
+        String(10), default="true"
+    )  # true, false, partial
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     def __repr__(self):
         return f"<AuditLog {self.action} by {self.user_id}>"
@@ -107,16 +115,16 @@ class AuditLog(Base, UUIDMixin):
 
 def create_audit_log(
     action: str,
-    user_id: str = None,
-    user_email: str = None,
-    resource_type: str = None,
-    resource_id: str = None,
-    description: str = None,
-    details: dict = None,
-    ip_address: str = None,
-    user_agent: str = None,
+    user_id: Optional[str] = None,
+    user_email: Optional[str] = None,
+    resource_type: Optional[str] = None,
+    resource_id: Optional[str] = None,
+    description: Optional[str] = None,
+    details: Optional[Dict[str, Any]] = None,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
     success: str = "true",
-    error_message: str = None,
+    error_message: Optional[str] = None,
 ) -> AuditLog:
     """
     Factory function to create audit log entries.

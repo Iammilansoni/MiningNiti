@@ -15,14 +15,16 @@ import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from app.config import settings
 
+genai: Any = None
 try:
-    import google.generativeai as genai
+    import google.generativeai as _genai
 
-    genai.configure(api_key=settings.GEMINI_API_KEY)
+    _genai.configure(api_key=settings.GEMINI_API_KEY)
+    genai = _genai
 except (ImportError, Exception):
     genai = None
 
@@ -412,7 +414,7 @@ class DocumentService:
 
         return results
 
-    async def _embed_one_batch(self, batch: List[str]) -> List[Optional[list]]:
+    async def _embed_one_batch(self, batch: List[str]) -> List[Optional[list[Any]]]:
         """Embed one batch, degrading to per-chunk calls if the batch fails."""
         try:
             result = await asyncio.to_thread(
@@ -426,8 +428,12 @@ class DocumentService:
 
             # Guard against a shape change in the SDK: a batch request must
             # return one vector per input, not a single flat vector.
-            if isinstance(vectors, list) and len(vectors) == len(batch):
-                return vectors
+            if (
+                isinstance(vectors, list)
+                and len(vectors) == len(batch)
+                and all(isinstance(v, list) for v in vectors)
+            ):
+                return [list(v) for v in vectors]
 
             logger.warning(
                 f"Batch embedding returned {len(vectors)} vectors for "

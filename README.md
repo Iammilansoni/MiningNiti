@@ -296,7 +296,7 @@ npm run dev
 
 ## Evaluation & Testing
 
-The backend test suite spans **375 collected tests** across unit tests (SQLite in-memory + mocked providers), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
+The backend test suite spans **380 collected tests** across unit tests (SQLite in-memory + mocked providers + pillar architecture suite), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
 
 ```bash
 cd backend
@@ -332,7 +332,7 @@ Evaluated deterministically in CI against a labelled 130-chunk mining corpus (`1
 
 > **Why direct arm guards matter:** During hardening, stubbing the lexical search arm to return `[]` left all four aggregate metrics unchanged because dense vector over-fetch + cross-encoder reranking compensated on a 130-chunk corpus. Direct assertions (`test_lexical_arm_returns_rows`, `test_citation_lookalikes_are_distinguished` for `30 CFR 75.323` vs `75.400`) verify the full-text arm stays functional.
 
-**CI/CD gates (`.github/workflows/ci.yml`, `deploy.yml`):** Formatting (`black`, `isort`), Alembic migration bootstrap, unit tests, PostgreSQL integration tests, the retrieval quality gate, frontend `eslint` + `next build`, and Docker image builds (on `main`/`develop`) are blocking. `mypy` (crashes on Torch internals) and `bandit` (3 medium `B104`/`B608` findings pending triage) run non-blocking. Pushes to `main` touching `backend/**` auto-deploy to HuggingFace Spaces.
+**CI/CD gates (`.github/workflows/ci.yml`, `deploy.yml`):** Formatting (`black`, `isort`), `mypy` type checking (`mypy.ini` skips Torch internals), `bandit` security scanning, Alembic migration bootstrap, unit tests, PostgreSQL integration tests, the retrieval quality gate, frontend `eslint` + `npm test` + `next build` + production `npm audit --omit=dev --audit-level=high`, and Docker image builds (on `main`/`develop`) are all blocking. Pushes to `main` touching `backend/**` auto-deploy to HuggingFace Spaces.
 
 ---
 
@@ -342,7 +342,7 @@ Evaluated deterministically in CI against a labelled 130-chunk mining corpus (`1
 - **In-process background queue:** Document and compliance jobs run on an in-process `asyncio.Queue` rather than Redis/Celery workers—simple to deploy on single-instance free tiers, though queued jobs don't span multiple Gunicorn replicas (interrupted rows recover on restart via Postgres advisory locks).
 - **Document context windowing:** Upload agents classify/summarize from the document head + tail (`~15K` chars); full-document lookup relies on chunked RAG retrieval.
 - **Lexical scoring & corpus scale:** Full-text ranking uses PostgreSQL `ts_rank_cd`, not true BM25 (`pg_search`), and the CI golden set is a directional 130-chunk corpus.
-- **No frontend unit/E2E suite yet:** Backend coverage is extensive, while the Next.js frontend currently relies on TypeScript compilation, ESLint, and manual/live checks.
+- **Lightweight frontend unit suite:** Added Node.js unit coverage for query cache/in-flight state helpers alongside ESLint and strict TypeScript compilation (`tsc`), while full interactive E2E Playwright specs remain next work.
 - **Supported formats:** PDF, DOCX, TXT, and images (PNG, JPEG, WEBP — plus TIFF/BMP when added to `ALLOWED_FILE_TYPES`) up to 50 MB.
 
 ---

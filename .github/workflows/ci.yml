@@ -41,14 +41,7 @@ jobs:
         run: uv run --no-sync isort --check-only app/ tests/
 
       - name: Type checking (mypy)
-        run: uv run --no-sync mypy app/ --ignore-missing-imports --no-error-summary
-        # Still non-blocking, but not for the reason stated before: mypy 1.11.0
-        # reports no type errors on this project at all - it exits 2 with
-        # "INTERNAL ERROR" while following an import into
-        # torch/ao/quantization/utils.py. Until that crash is dealt with
-        # (--follow-imports=skip for torch, or an exclude) this step proves
-        # nothing, so making it blocking would only break the build.
-        continue-on-error: true
+        run: uv run --no-sync mypy app/
 
   # ── Job 2: Backend Security Scan ─────────────────────────────────────────────
   backend-security:
@@ -68,12 +61,6 @@ jobs:
 
       - name: Run bandit security scan
         run: uvx --from "bandit[toml]" bandit -r app/ -ll -x app/tests
-        # Non-blocking: currently exits 1 on 3 medium findings in app/ - B104
-        # (uvicorn binding 0.0.0.0) and two B608 hardcoded-SQL hits in the
-        # hybrid-search query builder. All three are in application code, so
-        # triaging them (fix, or annotate #nosec with a reason) has to happen
-        # before this can gate.
-        continue-on-error: true
 
   # ── Job 3: Backend Tests ──────────────────────────────────────────────────────
   backend-test:
@@ -212,20 +199,19 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
+
       - name: Build
         working-directory: frontend
         run: npm run build
         env:
           NEXT_PUBLIC_API_BASE_URL: https://api.miningniti.com
 
-      - name: Security audit
+      - name: Production dependency security audit
         working-directory: frontend
-        run: npm audit --audit-level=high
-        # Non-blocking: 12 high-severity advisories are outstanding, all
-        # transitive (sharp/libvips, postcss). Blocking here would also fail
-        # the build on any newly published advisory against a pinned
-        # transitive dep, with no code change - needs a triage policy first.
-        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
   # ── Job 5: Docker Build Validation ───────────────────────────────────────────
   docker-build:

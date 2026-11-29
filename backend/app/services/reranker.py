@@ -15,7 +15,7 @@ Model: cross-encoder/ms-marco-MiniLM-L-6-v2
 """
 
 import logging
-from typing import List
+from typing import List, Optional
 
 from app.config import settings
 
@@ -46,7 +46,7 @@ def _get_model():
 def rerank(
     query: str,
     chunks: List[dict],
-    top_k: int = None,
+    top_k: Optional[int] = None,
     text_key: str = "text",
 ) -> List[dict]:
     """

@@ -16,7 +16,7 @@ try:
 except ImportError:
     from pydantic import BaseModel
 
-    SettingsConfigDict = dict
+    SettingsConfigDict = dict  # type: ignore[misc,assignment]
     try:
         from dotenv import load_dotenv
 

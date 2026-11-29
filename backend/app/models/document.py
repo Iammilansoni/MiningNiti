@@ -6,13 +6,15 @@ Document storage, classification, and embeddings
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from sqlalchemy import JSON, Column, DateTime
+from sqlalchemy import JSON, DateTime
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 JSONB = JSON().with_variant(PG_JSONB, "postgresql")
 try:
@@ -46,9 +48,10 @@ except (ImportError, Exception):
             return process
 
 
-from sqlalchemy.orm import relationship
-
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
 class DocumentCategory(str, Enum):
@@ -111,59 +114,73 @@ class Document(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "documents"
 
     # Owner
-    user_id = Column(
+    user_id: Mapped[str] = mapped_column(
         String(255), ForeignKey("users.clerk_user_id"), nullable=False, index=True
     )
 
     # File information
-    title = Column(String(500), nullable=False)
-    file_name = Column(String(500), nullable=False)
-    file_size = Column(Integer, nullable=False)  # bytes
-    file_type = Column(String(100), nullable=False)  # MIME type
-    file_url = Column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(500), nullable=False)
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False)  # bytes
+    file_type: Mapped[str] = mapped_column(String(100), nullable=False)  # MIME type
+    file_url: Mapped[str] = mapped_column(Text, nullable=False)
 
     # Processing status
-    status = Column(
+    status: Mapped[DocumentStatus] = mapped_column(
         SQLEnum(DocumentStatus),
         default=DocumentStatus.PENDING,
         nullable=False,
         index=True,
     )
-    processing_error = Column(Text, nullable=True)
-    processed_at = Column(DateTime, nullable=True)
+    processing_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    processed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # Extracted content
-    content = Column(Text, nullable=True)  # Full text content
-    page_count = Column(Integer, nullable=True)  # deprecated alias — use total_pages
-    total_pages = Column(
+    content: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
+    )  # Full text content
+    page_count: Mapped[Optional[int]] = mapped_column(
+        Integer, nullable=True
+    )  # deprecated alias — use total_pages
+    total_pages: Mapped[Optional[int]] = mapped_column(
         Integer, nullable=True
     )  # authoritative page count from extractor
-    word_count = Column(Integer, nullable=True)
+    word_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # AI Classification
-    category = Column(
+    category: Mapped[Optional[DocumentCategory]] = mapped_column(
         SQLEnum(DocumentCategory),
         default=DocumentCategory.OTHER,
         nullable=True,
         index=True,
     )
-    subcategory = Column(String(100), nullable=True)
-    classification_confidence = Column(Float, nullable=True)  # 0.0 - 1.0
+    subcategory: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    classification_confidence: Mapped[Optional[float]] = mapped_column(
+        Float, nullable=True
+    )  # 0.0 - 1.0
 
     # AI Summary
-    summary = Column(Text, nullable=True)  # AI-generated summary
-    key_points = Column(JSONB, nullable=True)  # List of key points
+    summary: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
+    )  # AI-generated summary
+    key_points: Mapped[Optional[List[str]]] = mapped_column(
+        JSONB, nullable=True
+    )  # List of key points
 
     # Safety Analysis
-    safety_score = Column(Float, nullable=True)  # 0-100
-    compliance_status = Column(
+    safety_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # 0-100
+    compliance_status: Mapped[Optional[ComplianceStatus]] = mapped_column(
         SQLEnum(ComplianceStatus), default=ComplianceStatus.PENDING, nullable=True
     )
-    hazards_detected = Column(JSONB, nullable=True)  # List of hazards
-    safety_recommendations = Column(JSONB, nullable=True)
+    hazards_detected: Mapped[Optional[List[Dict[str, Any]]]] = mapped_column(
+        JSONB, nullable=True
+    )  # List of hazards
+    safety_recommendations: Mapped[Optional[List[str]]] = mapped_column(
+        JSONB, nullable=True
+    )
 
     # Named Entity Recognition
-    entities = Column(JSONB, nullable=True)
+    entities: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     # Structure:
     # {
     #   "equipment": ["Caterpillar D11", "Komatsu PC8000"],
@@ -175,12 +192,14 @@ class Document(Base, UUIDMixin, TimestampMixin):
     # }
 
     # Extra Metadata
-    extra_metadata = Column("metadata", JSONB, default=dict)
-    tags = Column(JSONB, default=list)
+    extra_metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        "metadata", JSONB, default=dict
+    )
+    tags: Mapped[Optional[List[str]]] = mapped_column(JSONB, default=list)
 
     # Relationships
-    user = relationship("User", back_populates="documents")
-    embeddings = relationship(
+    user: Mapped["User"] = relationship("User", back_populates="documents")
+    embeddings: Mapped[List["DocumentEmbedding"]] = relationship(
         "DocumentEmbedding", back_populates="document", cascade="all, delete-orphan"
     )
 
@@ -244,7 +263,7 @@ class DocumentEmbedding(Base, UUIDMixin):
     __tablename__ = "document_embeddings"
 
     # Parent document
-    document_id = Column(
+    document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("documents.id", ondelete="CASCADE"),
         nullable=False,
@@ -252,28 +271,34 @@ class DocumentEmbedding(Base, UUIDMixin):
     )
 
     # Chunk information
-    chunk_index = Column(Integer, nullable=False)
-    chunk_text = Column(Text, nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    chunk_text: Mapped[str] = mapped_column(Text, nullable=False)
 
     # Vector embedding — native pgvector type with HNSW index (see migration 001)
     # Replaces the old JSONB column for 10-100x faster similarity search.
-    embedding = Column(Vector(768), nullable=False)
-    embedding_model = Column(String(100), default="text-embedding-004")
+    embedding: Mapped[Any] = mapped_column(Vector(768), nullable=False)
+    embedding_model: Mapped[Optional[str]] = mapped_column(
+        String(100), default="text-embedding-004"
+    )
 
     # Context metadata — powers context-aware answers with page citations
-    section_title = Column(String(500), nullable=True)  # e.g. "Safety Procedures"
-    page_numbers = Column(
+    section_title: Mapped[Optional[str]] = mapped_column(
+        String(500), nullable=True
+    )  # e.g. "Safety Procedures"
+    page_numbers: Mapped[Optional[List[int]]] = mapped_column(
         JSONB, nullable=True
     )  # e.g. [12, 13] — pages this chunk spans
 
     # Legacy page columns (kept for backward compat, use page_numbers instead)
-    start_page = Column(Integer, nullable=True)
-    end_page = Column(Integer, nullable=True)
+    start_page: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    end_page: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
-    extra_metadata = Column("metadata", JSONB, default=dict)
+    extra_metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        "metadata", JSONB, default=dict
+    )
 
     # Relationships
-    document = relationship("Document", back_populates="embeddings")
+    document: Mapped["Document"] = relationship("Document", back_populates="embeddings")
 
     def __repr__(self):
         return f"<DocumentEmbedding doc={self.document_id} chunk={self.chunk_index}>"

@@ -14,7 +14,7 @@ import os
 import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -151,7 +151,7 @@ class BaseExtractor(ABC):
         """Approximate page boundaries for continuous formats (DOCX, TXT, OCR)."""
         if not text:
             return []
-        pages = []
+        pages: List[PageContent] = []
         for i in range(0, max(1, len(text)), chars_per_page):
             page_text = text[i : i + chars_per_page]
             pages.append(
@@ -225,7 +225,7 @@ class PDFExtractor(BaseExtractor):
                 )
                 char_offset += len(result.text)
 
-            metadata = {}
+            metadata: Dict[str, Any] = {}
             if pdf.metadata:
                 for key, val in pdf.metadata.items():
                     if val:
@@ -294,7 +294,7 @@ class PDFExtractor(BaseExtractor):
             full_text = "".join(p.text for p in pages)
 
             # Extract PDF metadata
-            metadata = {}
+            metadata: Dict[str, Any] = {}
             if reader.metadata:
                 for key, val in reader.metadata.items():
                     if val:

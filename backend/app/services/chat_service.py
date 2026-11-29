@@ -27,20 +27,21 @@ try:
 except ImportError:
     _HAS_LANGSMITH = False
 
-    def traceable(func=None, **kwargs):  # type: ignore[misc]
+    def traceable(func=None, **kwargs):  # type: ignore[no-redef,misc]
         """No-op fallback when langsmith is not installed."""
         if func is not None:
             return func
         return lambda f: f
 
 
+genai: Any = None
 try:
-    import google.generativeai as genai
+    import google.generativeai as _genai
 
+    genai = _genai
     _HAS_GEMINI = True
 except (ImportError, Exception):
     _HAS_GEMINI = False
-    genai = None
 
 from sqlalchemy.orm import Session
 
@@ -130,12 +131,13 @@ class ChatService:
         query: str,
         user_id: str,
         document_ids: Optional[List[str]] = None,
-        db: Session = None,
+        db: Optional[Session] = None,
         history: Optional[List[Dict[str, str]]] = None,
     ) -> Tuple[str, List[Dict[str, Any]], Optional[Dict[str, int]]]:
         try:
             retrieval_query = self._build_retrieval_query(query, history or [])
             query_embedding = await self._get_embedding(retrieval_query)
+            assert db is not None
             relevant_chunks = await self._retrieve_chunks(
                 query=retrieval_query,
                 query_embedding=query_embedding,
@@ -148,20 +150,20 @@ class ChatService:
 
             from app.services.llm_provider import get_groq_client
 
-            client = get_groq_client()
+            client: Any = get_groq_client()
 
             response = await client.chat.completions.create(
                 model=CHAT_MODEL,
                 messages=self._build_messages(query, context, history),
             )
-            answer = response.choices[0].message.content
+            answer = response.choices[0].message.content or ""
 
             tokens_used = (
                 {
-                    "input": response.usage.prompt_tokens,
-                    "output": response.usage.completion_tokens,
+                    "input": int(response.usage.prompt_tokens),
+                    "output": int(response.usage.completion_tokens),
                 }
-                if hasattr(response, "usage")
+                if getattr(response, "usage", None) is not None
                 else None
             )
 
@@ -182,12 +184,13 @@ class ChatService:
         query: str,
         user_id: str,
         document_ids: Optional[List[str]] = None,
-        db: Session = None,
+        db: Optional[Session] = None,
         history: Optional[List[Dict[str, str]]] = None,
     ) -> AsyncGenerator[str, None]:
         try:
             retrieval_query = self._build_retrieval_query(query, history or [])
             query_embedding = await self._get_embedding(retrieval_query)
+            assert db is not None
             relevant_chunks = await self._retrieve_chunks(
                 query=retrieval_query,
                 query_embedding=query_embedding,
@@ -203,7 +206,7 @@ class ChatService:
 
             from app.services.llm_provider import get_groq_client
 
-            client = get_groq_client()
+            client: Any = get_groq_client()
 
             response_stream = await client.chat.completions.create(
                 model=CHAT_MODEL,

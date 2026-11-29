@@ -6,6 +6,7 @@ AI-Powered Document Intelligence for the Coal Mining Industry
 """
 
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -219,7 +220,7 @@ specifically designed for the coal mining industry.
 limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 app.add_middleware(SlowAPIMiddleware)
 
 # CORS. Exact origins go in allow_origins; patterns (Vercel previews) go in
@@ -360,4 +361,9 @@ async def health():
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=settings.DEBUG)
+    uvicorn.run(
+        "app.main:app",
+        host=os.getenv("HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", "8000")),
+        reload=settings.DEBUG,
+    )

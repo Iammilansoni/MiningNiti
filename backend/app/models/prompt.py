@@ -5,12 +5,16 @@ User-defined AI prompts for specialized mining document analysis
 
 import uuid
 from datetime import timezone
+from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 
 class CustomPrompt(Base, UUIDMixin, TimestampMixin):
@@ -23,28 +27,28 @@ class CustomPrompt(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "custom_prompts"
 
     # Owner
-    user_id = Column(
+    user_id: Mapped[str] = mapped_column(
         String(255), ForeignKey("users.clerk_user_id"), nullable=False, index=True
     )
 
     # Prompt info
-    name = Column(String(255), nullable=False)
-    prompt_text = Column(Text, nullable=False)
-    description = Column(Text, nullable=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    prompt_text: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Category/type for UI grouping
-    category = Column(
+    category: Mapped[Optional[str]] = mapped_column(
         String(100), nullable=True
     )  # e.g., "safety", "compliance", "equipment"
 
     # Whether this is a default/system prompt
-    is_default = Column(Boolean, default=False, nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Usage tracking
-    use_count = Column(Integer, default=0, nullable=False)
+    use_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # Relationships
-    user = relationship("User", back_populates="custom_prompts")
+    user: Mapped["User"] = relationship("User", back_populates="custom_prompts")
 
     def __repr__(self):
         return f"<CustomPrompt {self.name}>"

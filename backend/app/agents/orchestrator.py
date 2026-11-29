@@ -24,7 +24,7 @@ try:
 except ImportError:
     _HAS_LANGSMITH = False
 
-    def traceable(func=None, **kwargs):  # type: ignore[misc]
+    def traceable(func=None, **kwargs):  # type: ignore[no-redef,misc]
         """No-op fallback when langsmith is not installed."""
         if func is not None:
             return func
@@ -122,7 +122,7 @@ class AgentOrchestrator:
             )
             t1 = datetime.now(timezone.utc)
 
-            async def _run_safety():
+            async def _run_safety() -> Dict[str, Any]:
                 # Only run safety analysis on relevant document categories
                 non_safety_categories = [
                     "regulatory",
@@ -145,18 +145,21 @@ class AgentOrchestrator:
                     }
                 return await self.safety_analyzer.analyze(text, context)
 
-            async def _run_entities():
+            async def _run_entities() -> Dict[str, Any]:
                 return await self.entity_extractor.analyze(text, context)
 
-            async def _run_summary():
+            async def _run_summary() -> Dict[str, Any]:
                 return await self.summarizer.analyze(text, context)
 
-            safety, entities, summary = await asyncio.gather(
+            gathered: List[Any] = await asyncio.gather(
                 _run_safety(),
                 _run_entities(),
                 _run_summary(),
                 return_exceptions=True,
             )
+            raw_safety: Any = gathered[0]
+            raw_entities: Any = gathered[1]
+            raw_summary: Any = gathered[2]
 
             agent_timings["parallel_agents_ms"] = int(
                 (datetime.now(timezone.utc) - t1).total_seconds() * 1000
@@ -168,7 +171,7 @@ class AgentOrchestrator:
             # never costs the other two: whatever classification, safety and
             # entity work succeeded is still returned and still persisted. The
             # failed section is replaced by a placeholder that says so.
-            def _quota_error_result(agent_name: str, exc: Exception) -> dict:
+            def _quota_error_result(agent_name: str, exc: BaseException) -> dict:
                 is_quota = isinstance(exc, QuotaExceededError)
                 provider = getattr(exc, "provider", "") or "the provider"
                 logger.error(f"{agent_name} failed: {exc}")
@@ -184,7 +187,7 @@ class AgentOrchestrator:
                     ),
                 }
 
-            def _unavailable_text(agent_label: str, exc: Exception) -> str:
+            def _unavailable_text(agent_label: str, exc: BaseException) -> str:
                 if isinstance(exc, QuotaExceededError):
                     provider = getattr(exc, "provider", "") or "the AI provider"
                     return (
@@ -197,17 +200,22 @@ class AgentOrchestrator:
                     f"request ({str(exc)[:150]}). Click Re-analyze to try again."
                 )
 
-            if isinstance(safety, Exception):
-                safety = {
-                    **_quota_error_result("SafetyAnalyzerAgent", safety),
+            safety: Dict[str, Any] = (
+                {
+                    **_quota_error_result("SafetyAnalyzerAgent", raw_safety),
                     "score": None,
                     "hazards": [],
-                    "recommendations": [_unavailable_text("Safety analysis", safety)],
+                    "recommendations": [
+                        _unavailable_text("Safety analysis", raw_safety)
+                    ],
                 }
+                if isinstance(raw_safety, BaseException)
+                else raw_safety
+            )
 
-            if isinstance(entities, Exception):
-                entities = {
-                    **_quota_error_result("EntityExtractorAgent", entities),
+            entities: Dict[str, Any] = (
+                {
+                    **_quota_error_result("EntityExtractorAgent", raw_entities),
                     "equipment": [],
                     "chemicals": [],
                     "locations": [],
@@ -215,13 +223,19 @@ class AgentOrchestrator:
                     "dates": [],
                     "regulations": [],
                 }
+                if isinstance(raw_entities, BaseException)
+                else raw_entities
+            )
 
-            if isinstance(summary, Exception):
-                summary = {
-                    **_quota_error_result("SummarizerAgent", summary),
-                    "summary": _unavailable_text("Summary", summary),
+            summary: Dict[str, Any] = (
+                {
+                    **_quota_error_result("SummarizerAgent", raw_summary),
+                    "summary": _unavailable_text("Summary", raw_summary),
                     "key_points": [],
                 }
+                if isinstance(raw_summary, BaseException)
+                else raw_summary
+            )
 
             # Sections that produced a placeholder rather than real analysis.
             # document_service surfaces this to the user through

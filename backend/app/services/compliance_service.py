@@ -377,9 +377,11 @@ class ComplianceService:
         await asyncio.gather(*tasks, return_exceptions=True)
 
         # Fill any remaining None slots (shouldn't happen but safety net)
-        for i, r in enumerate(results):
-            if r is None:
-                results[i] = {
+        return [
+            (
+                r
+                if r is not None
+                else {
                     "clause_text": clauses[i].chunk_text,
                     "section_title": clauses[i].section_title,
                     "status": "error",
@@ -388,8 +390,9 @@ class ComplianceService:
                     "evidence_chunks": [],
                     "recommendations": [],
                 }
-
-        return results
+            )
+            for i, r in enumerate(results)
+        ]
 
     async def _find_evidence(
         self,

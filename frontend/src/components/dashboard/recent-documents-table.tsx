@@ -39,23 +39,23 @@ export function RecentDocumentsTable() {
         </Button>
       </div>
       <div className="flex-1 min-w-0 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full table-fixed text-sm">
           <thead className="bg-white/[0.02] text-foreground/50 border-b border-white/[0.05]">
             <tr>
-              <th className="h-9 px-3 sm:px-4 text-left font-medium">Document</th>
-              <th className="h-9 px-3 sm:px-4 text-left font-medium hidden sm:table-cell">Category</th>
-              <th className="h-9 px-3 sm:px-4 text-left font-medium">Status</th>
-              <th className="h-9 px-3 sm:px-4 text-right font-medium hidden md:table-cell">Uploaded</th>
+              <th className="h-9 px-3 sm:px-4 text-left font-medium w-auto">Document</th>
+              <th className="h-9 px-3 sm:px-4 text-left font-medium hidden 2xl:table-cell w-[128px]">Category</th>
+              <th className="h-9 px-2.5 sm:px-3 text-left font-medium w-[108px]">Status</th>
+              <th className="h-9 px-3 sm:px-4 text-right font-medium hidden sm:table-cell w-[132px]">Uploaded</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="border-b border-border">
-                  <td className="p-3 sm:p-4"><Skeleton className="h-5 w-32 sm:w-48" /></td>
-                  <td className="p-3 sm:p-4 hidden sm:table-cell"><Skeleton className="h-5 w-24" /></td>
-                  <td className="p-3 sm:p-4"><Skeleton className="h-5 w-20 rounded-full" /></td>
-                  <td className="p-3 sm:p-4 hidden md:table-cell"><Skeleton className="h-5 w-24 ml-auto" /></td>
+                  <td className="p-3 sm:p-4"><Skeleton className="h-5 w-32 sm:w-44" /></td>
+                  <td className="p-3 sm:p-4 hidden 2xl:table-cell"><Skeleton className="h-5 w-20" /></td>
+                  <td className="p-2.5 sm:p-3"><Skeleton className="h-5 w-20 rounded-full" /></td>
+                  <td className="p-3 sm:p-4 hidden sm:table-cell"><Skeleton className="h-5 w-20 ml-auto" /></td>
                 </tr>
               ))
             ) : isError ? (
@@ -79,23 +79,28 @@ export function RecentDocumentsTable() {
             ) : (
               recentDocs.map((doc) => (
                 <tr key={doc.id} className="group border-b border-white/[0.05] hover:bg-white/[0.03] transition-all duration-300 last:border-0 hover:shadow-[inset_4px_0_0_#3B82F6]">
-                  <td className="p-3 sm:p-4 max-w-[160px] sm:max-w-[240px] lg:max-w-[280px]">
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                  <td className="p-3 sm:p-4 min-w-0">
+                    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                       <FileText className="size-4 text-primary shrink-0" />
-                      <span className="font-medium truncate text-foreground/90">{doc.title || doc.file_name}</span>
+                      <div className="min-w-0">
+                        <span className="block font-medium truncate text-foreground/90">{doc.title || doc.file_name}</span>
+                        <span className="block text-[11px] text-foreground/45 capitalize truncate 2xl:hidden">
+                          {doc.category?.replace('_', ' ') || 'Uncategorized'}
+                        </span>
+                      </div>
                     </div>
                   </td>
-                  <td className="p-3 sm:p-4 hidden sm:table-cell text-foreground/50 capitalize whitespace-nowrap">
+                  <td className="p-3 sm:p-4 hidden 2xl:table-cell text-foreground/50 capitalize whitespace-nowrap truncate">
                     {doc.category?.replace('_', ' ') || 'Uncategorized'}
                   </td>
-                  <td className="p-3 sm:p-4 whitespace-nowrap">
+                  <td className="p-2.5 sm:p-3 whitespace-nowrap">
                     {doc.status === 'completed' && <StatusBadge label="Verified" tone="success" />}
                     {doc.status === 'processing' && <StatusBadge label="Processing" tone="info" pulse />}
                     {doc.status === 'failed' && <StatusBadge label="Failed" tone="danger" />}
                     {doc.status === 'pending' && <StatusBadge label="Pending" tone="neutral" />}
                     {doc.status === 'analyzing' && <StatusBadge label="Analyzing" tone="warning" pulse />}
                   </td>
-                  <td className="p-3 sm:p-4 hidden md:table-cell text-right text-foreground/50 whitespace-nowrap">
+                  <td className="p-3 sm:p-4 hidden sm:table-cell text-right text-foreground/50 text-xs whitespace-nowrap truncate">
                     {formatDistanceToNow(new Date(doc.created_at), { addSuffix: true })}
                   </td>
                 </tr>

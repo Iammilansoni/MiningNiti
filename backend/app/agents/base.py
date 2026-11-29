@@ -16,15 +16,19 @@ import re
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Type, TypeVar
 
-try:
-    import google.generativeai as genai
-    from google.generativeai.types import GenerationConfig
+genai: Any = None
+GenerationConfig: Any = None
+_HAS_GENAI = False
 
+try:
+    import google.generativeai as _genai
+    from google.generativeai.types import GenerationConfig as _GenerationConfig
+
+    genai = _genai
+    GenerationConfig = _GenerationConfig
     _HAS_GENAI = True
 except (ImportError, Exception):
-    genai = None
-    GenerationConfig = None
-    _HAS_GENAI = False
+    pass
 
 from pydantic import BaseModel
 
@@ -33,6 +37,8 @@ SchemaT = TypeVar("SchemaT", bound=BaseModel)
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+_JSON_GENERATION_CONFIG: Any = None
 
 # Configure Gemini if available
 if _HAS_GENAI and genai:
@@ -46,8 +52,6 @@ if _HAS_GENAI and genai:
     except Exception as e:
         logger.warning(f"Could not configure Gemini at module init: {e}")
         _JSON_GENERATION_CONFIG = None
-else:
-    _JSON_GENERATION_CONFIG = None
 
 _MAX_RETRIES = 3
 _RETRY_BASE_DELAY = 2.0  # seconds — minimum delay between retries
@@ -140,10 +144,10 @@ class BaseAgent(ABC):
 
     def __init__(
         self,
-        model_name: str = None,
+        model_name: Optional[str] = None,
         provider: str = "gemini",
-        fallback_model: str = None,
-        fallback_provider: str = None,
+        fallback_model: Optional[str] = None,
+        fallback_provider: Optional[str] = None,
     ):
         self.provider = provider
         self.model_name = model_name or settings.GEMINI_MODEL

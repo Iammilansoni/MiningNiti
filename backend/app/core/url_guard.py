@@ -71,8 +71,12 @@ def _is_blocked(ip: ipaddress._BaseAddress) -> bool:
     100.64.0.0/10 (CGNAT), which would let a request reach a carrier-grade NAT
     neighbour.
     """
-    ip = _normalize(ip)
-    return not ip.is_global or ip.is_multicast or ip.is_unspecified  # 0.0.0.0, ::
+    norm_ip = _normalize(ip)
+    if isinstance(norm_ip, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
+        return (
+            not norm_ip.is_global or norm_ip.is_multicast or norm_ip.is_unspecified
+        )  # 0.0.0.0, ::
+    return True
 
 
 def _resolve_all(host: str, port: int) -> List[str]:
@@ -81,7 +85,7 @@ def _resolve_all(host: str, port: int) -> List[str]:
         infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as e:
         raise UnsafeURLError(f"Could not resolve host: {host}") from e
-    return sorted({info[4][0] for info in infos})
+    return sorted({str(info[4][0]) for info in infos})
 
 
 # ── Public URL validation ──────────────────────────────────────────────────────

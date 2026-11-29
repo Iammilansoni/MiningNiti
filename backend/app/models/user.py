@@ -4,16 +4,22 @@ User profile and organization management
 """
 
 import uuid
-from datetime import timezone
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, String, Text
 from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 JSONB = JSON().with_variant(PG_JSONB, "postgresql")
-from sqlalchemy.orm import relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.chat import ChatSession
+    from app.models.document import Document
+    from app.models.prompt import CustomPrompt
 
 
 class User(Base, UUIDMixin, TimestampMixin):
@@ -25,38 +31,44 @@ class User(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "users"
 
     # Clerk integration
-    clerk_user_id = Column(String(255), unique=True, nullable=False, index=True)
-    email = Column(String(255), nullable=True, index=True)
+    clerk_user_id: Mapped[str] = mapped_column(
+        String(255), unique=True, nullable=False, index=True
+    )
+    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
 
     # Profile
-    full_name = Column(String(255), nullable=True)
-    avatar_url = Column(Text, nullable=True)
+    full_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    avatar_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Organization/Company (for enterprise)
-    company_name = Column(String(255), nullable=True)
-    company_role = Column(
+    company_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    company_role: Mapped[Optional[str]] = mapped_column(
         String(100), nullable=True
     )  # Safety Officer, Engineer, Manager
 
     # Mining-specific
-    industry_focus = Column(JSONB, nullable=True)  # ["coal", "underground", "surface"]
-    mine_sites = Column(JSONB, nullable=True)  # Associated mine sites
+    industry_focus: Mapped[Optional[List[str]]] = mapped_column(
+        JSONB, nullable=True
+    )  # ["coal", "underground", "surface"]
+    mine_sites: Mapped[Optional[List[str]]] = mapped_column(
+        JSONB, nullable=True
+    )  # Associated mine sites
 
     # Preferences
-    preferences = Column(JSONB, default={})
+    preferences: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, default={})
 
     # Status
-    is_active = Column(Boolean, default=True)
-    last_login = Column(DateTime, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_login: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # Relationships
-    documents = relationship(
+    documents: Mapped[List["Document"]] = relationship(
         "Document", back_populates="user", cascade="all, delete-orphan"
     )
-    chat_sessions = relationship(
+    chat_sessions: Mapped[List["ChatSession"]] = relationship(
         "ChatSession", back_populates="user", cascade="all, delete-orphan"
     )
-    custom_prompts = relationship(
+    custom_prompts: Mapped[List["CustomPrompt"]] = relationship(
         "CustomPrompt", back_populates="user", cascade="all, delete-orphan"
     )
 
