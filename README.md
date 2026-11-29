@@ -11,6 +11,7 @@
 
 ### Multi-Agent Document Intelligence & Hybrid RAG Platform for Mining Compliance
 
+[![CI Pipeline](https://github.com/Iammilansoni/MiningNiti/actions/workflows/ci.yml/badge.svg)](https://github.com/Iammilansoni/MiningNiti/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![uv](https://img.shields.io/badge/uv-Package_Manager-DE5FE9?style=for-the-badge&logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.128+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
