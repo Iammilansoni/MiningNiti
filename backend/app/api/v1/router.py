@@ -10,6 +10,7 @@ from app.api.v1 import (
     chat,
     chat_stream,
     compliance,
+    demo,
     documents,
     health,
     jobs,
@@ -43,3 +44,5 @@ api_router.include_router(search.router, prefix="/search", tags=["Search"])
 api_router.include_router(compliance.router, prefix="/compliance", tags=["Compliance"])
 
 api_router.include_router(upload.router, prefix="/upload", tags=["Upload"])
+
+api_router.include_router(demo.router, prefix="/demo", tags=["Demo"])

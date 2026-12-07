@@ -562,3 +562,16 @@ export const deleteComplianceAudit = (
     getToken: GetToken
 ): Promise<void> =>
     fetchWithAuth(`${API_V1}/compliance/audits/${auditId}`, getToken, { method: 'DELETE' });
+
+export interface DemoSeedResponse {
+    seeded: boolean;
+    documents: number;
+    audits?: number;
+    sessions?: number;
+    reason?: string;
+}
+
+export const seedDemoWorkspace = (
+    getToken: GetToken
+): Promise<DemoSeedResponse> =>
+    fetchWithAuth(`${API_V1}/demo/seed`, getToken, { method: 'POST' });

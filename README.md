@@ -76,7 +76,7 @@ The original entry was built for **Smart India Hackathon 2023** (Nov–Dec 2023)
 | **Models** | Open-source model with DPO, Gemini-backed | 3 LLM providers (Groq, NVIDIA NIM, Mistral) with quota-aware automatic failover; Gemini for embeddings |
 | **Evaluation** | — | Hit Rate@k / MRR / Recall@k / nDCG@k harness over a labelled golden set, running as a **blocking CI gate**; LangSmith tracing on the orchestrator, retrieval, and chat |
 | **Security** | — | Clerk JWT (RS256-pinned, JWKS caching, `azp` validation), prompt-injection guardrails, DNS-resolving SSRF guard, 120 req/min rate limiting |
-| **Tests** | — | 324 unit tests (383 collected, including integration and eval suites) |
+| **Tests** | — | 339 unit tests (398 collected, including integration and eval suites) |
 | **Stack** | Python backend, TypeScript frontend | FastAPI + PostgreSQL/pgvector (Python 3.14, `uv`) · Next.js 16 / React 19 |
 | **Deployment** | Local | Live on free-tier infrastructure, auto-deployed from `main` |
 
@@ -297,13 +297,14 @@ npm run dev
 
 ## Evaluation & Testing
 
-The backend test suite spans **383 collected tests** across unit tests (SQLite in-memory + mocked providers + pillar architecture suite), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
+The backend test suite spans **398 collected tests** across unit tests (SQLite in-memory + mocked providers + pillar architecture suite), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
 
 ```bash
 cd backend
 
-# Fast offline suite (unit + regression + 59 pillar architecture tests + metric math)
-uv run pytest tests/unit/ tests/eval/test_retrieval_metrics.py -v -m unit
+# Fast offline suite (unit + regression + 59 pillar architecture tests + Redis/demo tests + metric math)
+uv run pytest tests/unit/ -v
+uv run pytest tests/eval/test_retrieval_metrics.py -v -m unit
 uv run python -m unittest discover -s tests/unit -p "test_pillar*.py" -v
 
 # Formatting & import checks
@@ -360,7 +361,7 @@ Interactive Swagger & ReDoc schemas are served at `/docs` and `/redoc`. See [ARC
 - **Documents & Upload:** `POST /api/v1/upload`, `GET /api/v1/documents`, `POST /api/v1/documents`, `GET /api/v1/documents/{id}`, `GET /api/v1/documents/{id}/file`, `GET /api/v1/documents/{id}/analysis`, `POST /api/v1/documents/{id}/reanalyze`, `DELETE /api/v1/documents/{id}`
 - **Chat & RAG:** `GET/POST /api/v1/chat/sessions`, `GET/PATCH/DELETE /api/v1/chat/sessions/{id}`, `POST /api/v1/chat/send`, `POST /api/v1/chat/stream` (SSE)
 - **Compliance Audits:** `GET/POST /api/v1/compliance/audits`, `GET/DELETE /api/v1/compliance/audits/{id}`, `GET /api/v1/compliance/audits/{id}/export`
-- **Search, Analytics, Prompts, Jobs & Profile:** `GET /api/v1/search?q=`, `GET /api/v1/analytics/{dashboard,documents,safety,violations}`, `GET/POST /api/v1/prompts`, `GET/PUT/DELETE /api/v1/prompts/{id}`, `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}`, `GET/PUT /api/v1/user/profile`
+- **Search, Analytics, Prompts, Jobs, Demo & Profile:** `GET /api/v1/search?q=`, `GET /api/v1/analytics/{dashboard,documents,safety,violations}`, `GET/POST /api/v1/prompts`, `GET/PUT/DELETE /api/v1/prompts/{id}`, `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}`, `POST /api/v1/demo/seed`, `GET/PUT /api/v1/user/profile`
 
 ### Repository Layout
 ```
@@ -368,15 +369,15 @@ MiningNiti/
 ├── backend/
 │   ├── app/
 │   │   ├── agents/          # Orchestrator + 5 specialized Pydantic-validated agents
-│   │   ├── api/v1/          # FastAPI routers (documents, upload, chat, compliance, search, analytics, jobs, prompts, user, health)
-│   │   ├── core/            # Clerk JWKS auth, SSRF guard, exceptions
+│   │   ├── api/v1/          # FastAPI routers (documents, upload, chat, compliance, search, analytics, jobs, prompts, demo, user, health)
+│   │   ├── core/            # Clerk JWKS auth, SSRF guard, Redis TLS helper, exceptions
 │   │   ├── db/              # SQLAlchemy session + pgvector/GIN index bootstrap
 │   │   ├── models/          # ORM models (Document, DocumentEmbedding, ChatSession, ComplianceAudit, CustomPrompt, AuditLog, User)
 │   │   ├── schemas/         # Pydantic v2 schemas
 │   │   └── services/        # Hybrid search, reranker, extractors, chunker, cache, storage, queue, guardrails, compliance
 │   ├── alembic/             # Database migrations
 │   ├── scripts/             # Startup migration & helper scripts
-│   ├── tests/               # unit/ (324), integration/ (27), eval/ (32)
+│   ├── tests/               # unit/ (339), integration/ (27), eval/ (32)
 │   ├── pyproject.toml       # uv project config, CPU PyTorch index, lint settings
 │   ├── uv.lock              # Locked Python 3.14 dependency graph
 │   ├── Dockerfile           # Multi-stage production container

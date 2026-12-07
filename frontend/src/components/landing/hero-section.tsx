@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Navbar } from './Navbar';
 import { ArrowRight } from 'lucide-react';
 import ColorBends from '@/components/ui/ColorBends';
+import { GuestDemoButton } from '@/components/auth/GuestDemoButton';
 
 /*
   HeroSection — MiningNiti Landing Page
@@ -117,17 +118,18 @@ export function HeroSection() {
           variants={fadeUp(0.35)}
           initial="hidden"
           animate="visible"
-          className="flex flex-col sm:flex-row items-center gap-3 mb-12 sm:mb-16"
+          className="flex flex-wrap items-center justify-center gap-3 mb-12 sm:mb-16"
         >
+          <GuestDemoButton variant="hero-primary" />
           <Link
             href="/sign-up"
-            className="group inline-flex items-center justify-center h-12 px-7 rounded-full bg-white text-[#0A0A0B] text-[15px] font-semibold transition-all duration-300 hover:shadow-[0_0_30px_rgba(255,255,255,0.15)] hover:-translate-y-px"
+            className="group inline-flex items-center justify-center h-12 px-7 rounded-full border border-white/15 bg-white/[0.04] text-white/90 text-[15px] font-medium transition-all duration-300 hover:bg-white/[0.08] hover:border-white/25 hover:-translate-y-px"
           >
             Request Access
           </Link>
           <Link
             href="#architecture"
-            className="group inline-flex items-center gap-2 h-12 px-7 rounded-full border border-white/8 text-[15px] font-medium text-white/60 hover:text-white/90 hover:border-white/15 hover:bg-white/3 transition-all duration-300"
+            className="group inline-flex items-center gap-2 h-12 px-6 rounded-full border border-white/8 text-[15px] font-medium text-white/60 hover:text-white/90 hover:border-white/15 hover:bg-white/3 transition-all duration-300"
           >
             Watch Demo
             <ArrowRight className="size-4 text-white/30 group-hover:text-white/60 group-hover:translate-x-0.5 transition-all duration-300" />
