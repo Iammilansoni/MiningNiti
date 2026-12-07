@@ -1,7 +1,7 @@
 'use client';
 
 import { SectionCard } from '@/components/product/section-card';
-import { StatusBadge } from '@/components/product/status';
+import { DocumentStatusBadge } from '@/components/product/status';
 import { Button } from '@/components/ui/button';
 import { FileText, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
@@ -94,11 +94,7 @@ export function RecentDocumentsTable() {
                     {doc.category?.replace('_', ' ') || 'Uncategorized'}
                   </td>
                   <td className="p-2.5 sm:p-3 whitespace-nowrap">
-                    {doc.status === 'completed' && <StatusBadge label="Verified" tone="success" />}
-                    {doc.status === 'processing' && <StatusBadge label="Processing" tone="info" pulse />}
-                    {doc.status === 'failed' && <StatusBadge label="Failed" tone="danger" />}
-                    {doc.status === 'pending' && <StatusBadge label="Pending" tone="neutral" />}
-                    {doc.status === 'analyzing' && <StatusBadge label="Analyzing" tone="warning" pulse />}
+                    <DocumentStatusBadge status={doc.status} />
                   </td>
                   <td className="p-3 sm:p-4 hidden sm:table-cell text-right text-foreground/50 text-xs whitespace-nowrap truncate">
                     {formatDistanceToNow(new Date(doc.created_at), { addSuffix: true })}

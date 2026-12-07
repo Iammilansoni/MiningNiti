@@ -10,16 +10,7 @@ import { SectionCard } from '@/components/product/section-card';
 import { Lightbulb, MessageSquarePlus, Copy, ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PromptFormModal } from '@/components/prompts/PromptFormModal';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDeleteDialog } from '@/components/product/confirm-delete-dialog';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/product/page-header';
 
@@ -86,26 +77,12 @@ export default function PromptsPage() {
 
       <PromptFormModal open={isFormOpen} onOpenChange={setIsFormOpen} prompt={editingPrompt} />
 
-      <AlertDialog open={!!deletingPrompt} onOpenChange={(open) => !open && setDeletingPrompt(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete &quot;{deletingPrompt?.name}&quot;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently remove this saved prompt. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteMutation.isPending}
-              onClick={() => deletingPrompt && deleteMutation.mutate(deletingPrompt.id)}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDeleteDialog
+        target={deletingPrompt?.name ?? null}
+        description="This will permanently remove this saved prompt. This action cannot be undone."
+        onOpenChange={(open) => !open && setDeletingPrompt(null)}
+        onConfirm={() => deletingPrompt && deleteMutation.mutate(deletingPrompt.id)}
+      />
 
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">

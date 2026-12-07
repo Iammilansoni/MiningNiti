@@ -76,7 +76,7 @@ The original entry was built for **Smart India Hackathon 2023** (Nov–Dec 2023)
 | **Models** | Open-source model with DPO, Gemini-backed | 3 LLM providers (Groq, NVIDIA NIM, Mistral) with quota-aware automatic failover; Gemini for embeddings |
 | **Evaluation** | — | Hit Rate@k / MRR / Recall@k / nDCG@k harness over a labelled golden set, running as a **blocking CI gate**; LangSmith tracing on the orchestrator, retrieval, and chat |
 | **Security** | — | Clerk JWT (RS256-pinned, JWKS caching, `azp` validation), prompt-injection guardrails, DNS-resolving SSRF guard, 120 req/min rate limiting |
-| **Tests** | — | 321 unit tests (380 collected, including integration and eval suites) |
+| **Tests** | — | 324 unit tests (383 collected, including integration and eval suites) |
 | **Stack** | Python backend, TypeScript frontend | FastAPI + PostgreSQL/pgvector (Python 3.14, `uv`) · Next.js 16 / React 19 |
 | **Deployment** | Local | Live on free-tier infrastructure, auto-deployed from `main` |
 
@@ -235,7 +235,7 @@ flowchart LR
 ### Prerequisites
 
 - **Docker & Docker Compose** (easiest full-stack local setup), **or** for manual runs: **Python 3.14+**, [**uv**](https://docs.astral.sh/uv/), and **Node.js 24+** (`frontend/.nvmrc`).
-- For local OCR and MIME sniffing without Docker: `tesseract-ocr`, `poppler`, and `libmagic`.
+- For local OCR without Docker: `tesseract-ocr` and `poppler`.
 - Free API accounts: PostgreSQL with `pgvector` (or Supabase), Clerk, Gemini, Groq, and Mistral (plus optional NVIDIA NIM, Redis, and Supabase Storage).
 
 ### 1. Configure Environment
@@ -297,7 +297,7 @@ npm run dev
 
 ## Evaluation & Testing
 
-The backend test suite spans **380 collected tests** across unit tests (SQLite in-memory + mocked providers + pillar architecture suite), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
+The backend test suite spans **383 collected tests** across unit tests (SQLite in-memory + mocked providers + pillar architecture suite), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
 
 ```bash
 cd backend
@@ -340,7 +340,7 @@ Evaluated deterministically in CI against a labelled 130-chunk mining corpus (`1
 ## Trade-offs & Known Limitations
 
 - **Sync SQLAlchemy inside async endpoints:** Database calls use synchronous sessions, capping per-worker concurrency under heavy I/O (an unused async engine skeleton exists in `app/db/session.py` as the next refactor step).
-- **In-process background queue:** Document and compliance jobs run on an in-process `asyncio.Queue` rather than Redis/Celery workers—simple to deploy on single-instance free tiers, though queued jobs don't span multiple Gunicorn replicas (interrupted rows recover on restart via Postgres advisory locks).
+- **In-process background queue:** Document and compliance jobs run on semaphore-bounded, in-process `asyncio.Queue` workers rather than Redis/Celery workers—simple to deploy on single-instance free tiers, though queued jobs don't span multiple Gunicorn replicas (interrupted rows recover on restart via Postgres advisory locks).
 - **Document context windowing:** Upload agents classify/summarize from the document head + tail (`~15K` chars); full-document lookup relies on chunked RAG retrieval.
 - **Lexical scoring & corpus scale:** Full-text ranking uses PostgreSQL `ts_rank_cd`, not true BM25 (`pg_search`), and the CI golden set is a directional 130-chunk corpus.
 - **Lightweight frontend unit suite:** Added Node.js unit coverage for query cache/in-flight state helpers alongside ESLint and strict TypeScript compilation (`tsc`), while full interactive E2E Playwright specs remain next work.
@@ -369,14 +369,14 @@ MiningNiti/
 │   ├── app/
 │   │   ├── agents/          # Orchestrator + 5 specialized Pydantic-validated agents
 │   │   ├── api/v1/          # FastAPI routers (documents, upload, chat, compliance, search, analytics, jobs, prompts, user, health)
-│   │   ├── core/            # Config, Clerk JWKS auth, SSRF guard, exceptions, sanitization
+│   │   ├── core/            # Clerk JWKS auth, SSRF guard, exceptions
 │   │   ├── db/              # SQLAlchemy session + pgvector/GIN index bootstrap
 │   │   ├── models/          # ORM models (Document, DocumentEmbedding, ChatSession, ComplianceAudit, CustomPrompt, AuditLog, User)
 │   │   ├── schemas/         # Pydantic v2 schemas
-│   │   └── services/        # Hybrid search, reranker, extractors, chunker, cache, storage, queue, compliance
+│   │   └── services/        # Hybrid search, reranker, extractors, chunker, cache, storage, queue, guardrails, compliance
 │   ├── alembic/             # Database migrations
 │   ├── scripts/             # Startup migration & helper scripts
-│   ├── tests/               # unit/ (321), integration/ (27), eval/ (32)
+│   ├── tests/               # unit/ (324), integration/ (27), eval/ (32)
 │   ├── pyproject.toml       # uv project config, CPU PyTorch index, lint settings
 │   ├── uv.lock              # Locked Python 3.14 dependency graph
 │   ├── Dockerfile           # Multi-stage production container

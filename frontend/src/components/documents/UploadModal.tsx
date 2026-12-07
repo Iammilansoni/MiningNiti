@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { DragDropUpload } from '@/components/ui/drag-drop-upload';
 import { useAuth } from '@clerk/nextjs';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,9 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { uploadDocument } from '@/lib/api';
 import { invalidateDocumentQueries } from '@/lib/query-utils';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
 interface UploadModalProps {
   open: boolean;
@@ -28,26 +26,7 @@ export function UploadModal({ open, onOpenChange }: UploadModalProps) {
   const handleUpload = async (files: File[]) => {
     for (const file of files) {
       try {
-        const token = await getToken();
-        if (!token) {
-          toast.error('Authentication required');
-          return;
-        }
-
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch(`${API_BASE_URL}/api/v1/upload`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
-
-        if (!response.ok) {
-          const err = await response.json().catch(() => ({}));
-          throw new Error(err.detail || err.error || `Upload failed (${response.status})`);
-        }
-
+        await uploadDocument(file, getToken);
         toast.success(`${file.name} uploaded successfully!`);
       } catch (error: any) {
         console.error('Upload failed:', error);

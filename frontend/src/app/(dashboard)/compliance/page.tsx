@@ -7,9 +7,9 @@ import { getDocuments, getComplianceAudits, createComplianceAudit, deleteComplia
 import { useAuth } from '@clerk/nextjs';
 import { formatDistanceToNow } from 'date-fns';
 import { SectionCard } from '@/components/product/section-card';
-import { StatusBadge } from '@/components/product/status';
+import { AuditStatusBadge } from '@/components/product/status';
 import {
-  ShieldCheck, Plus, Trash2, Eye, FileCheck, AlertTriangle,
+  ShieldCheck, Plus, Trash2, Eye, FileCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/product/confirm-delete-dialog';
@@ -121,16 +121,6 @@ export default function CompliancePage() {
   const opDocs = allDocs.filter((d) => d.category !== 'regulatory' && d.status === 'completed');
   const audits = auditData?.audits || [];
   const total = auditData?.total || 0;
-
-  const statusVariant = (status: string) => {
-    switch (status) {
-      case 'completed': return 'success' as const;
-      case 'running': return 'info' as const;
-      case 'pending': return 'warning' as const;
-      case 'failed': return 'danger' as const;
-      default: return 'neutral' as const;
-    }
-  };
 
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6 md:space-y-8 animate-fade-in-up min-w-0">
@@ -272,7 +262,7 @@ export default function CompliancePage() {
                   <div className="min-w-0">
                     <h3 className="font-medium truncate">{audit.title}</h3>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm text-muted-foreground">
-                      <StatusBadge tone={statusVariant(audit.status)} label={audit.status} />
+                      <AuditStatusBadge status={audit.status} />
                       {audit.overall_score != null && (
                         <span className="font-medium">
                           Score: {audit.overall_score}%

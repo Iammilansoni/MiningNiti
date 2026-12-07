@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import { User, Bot, ExternalLink, Copy, Check } from 'lucide-react';
+import { User, Bot, Copy, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Citation } from '@/components/ui/citation';
+import { Citation, CitationMarkdown } from '@/components/ui/citation';
 import type { ChatMessage as ChatMessageType, ChatSource } from '@/hooks/use-chat-stream';
 
 interface ChatMessageProps {
@@ -37,34 +36,6 @@ export function ChatMessage({ message, isStreaming, onCitationClick }: ChatMessa
     });
     return Array.from(sourceMap.values());
   }, [message.sources]);
-
-  const processedContent = useMemo(() => {
-    if (!message.content) return '';
-    return message.content.replace(
-      /\[(.*?)\]/g,
-      (match, contentStr) => {
-        const parts = contentStr.split(',');
-        const fileCandidate = parts[0].trim();
-        let page = 1;
-
-        if (parts.length > 1) {
-          const pageMatch = parts[1].match(/\d+/);
-          if (pageMatch) page = parseInt(pageMatch[0], 10);
-        }
-
-        const source = message.sources?.find(s =>
-          s.file_name.toLowerCase() === fileCandidate.toLowerCase() ||
-          s.document_title.toLowerCase() === fileCandidate.toLowerCase() ||
-          fileCandidate.toLowerCase().includes(s.file_name.toLowerCase())
-        );
-
-        if (source) {
-          return `[${contentStr}](citation://${encodeURIComponent(source.file_name)}/${page})`;
-        }
-        return match;
-      }
-    );
-  }, [message.content, message.sources]);
 
   return (
     <div className={cn(
@@ -126,55 +97,12 @@ export function ChatMessage({ message, isStreaming, onCitationClick }: ChatMessa
           <div className="prose prose-sm dark:prose-invert max-w-none min-w-0 break-words [&_pre]:overflow-x-auto [&_pre]:max-w-full [&_table]:block [&_table]:overflow-x-auto prose-p:leading-relaxed prose-p:text-foreground/85 prose-headings:text-foreground prose-strong:text-foreground prose-pre:bg-muted prose-pre:border prose-pre:border-border prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-[13px] prose-code:before:content-none prose-code:after:content-none">
             {message.content ? (
               <>
-              <ReactMarkdown
-                urlTransform={(value) => value}
-                components={{
-                  a: ({ href, children, ...props }) => {
-                    if (href?.startsWith("citation://")) {
-                      const parts = href.replace("citation://", "").split("/");
-                      const file = decodeURIComponent(parts[0]);
-                      const page = parseInt(parts[1], 10);
-                      const source = message.sources?.find(s => s.file_name.toLowerCase() === file.toLowerCase());
-
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            // document_id, not file_url: the stored URL uses an
-                            // internal storage:// scheme the browser cannot fetch.
-                            if (source?.document_id && onCitationClick) {
-                              onCitationClick(source.document_id, page, source.exact_text_chunk || '');
-                            }
-                          }}
-                          className={cn(
-                            "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-medium transition-all duration-150 mx-0.5 border cursor-pointer align-baseline",
-                            source?.document_id
-                              ? "bg-primary/15 text-primary border-primary/20 hover:bg-primary/25 hover:border-primary/40"
-                              : "bg-muted text-muted-foreground border-border cursor-not-allowed opacity-60"
-                          )}
-                          title={source?.document_id ? "Open in document viewer" : "Document unavailable"}
-                        >
-                          {children}
-                          {source?.document_id && <ExternalLink className="w-2.5 h-2.5 opacity-60" />}
-                        </button>
-                      );
-                    }
-                    return <a className="text-primary hover:underline font-medium" target="_blank" rel="noopener noreferrer" href={href} {...props}>{children}</a>;
-                  },
-                  code: ({ className, children, ...props }: any) => {
-                    const isInline = !className;
-                    return isInline ? (
-                      <code className="bg-primary/10 px-1.5 py-0.5 rounded-md border border-primary/15 text-primary text-[13px] font-mono" {...props}>
-                        {children}
-                      </code>
-                    ) : (
-                      <code className={className} {...props}>{children}</code>
-                    );
-                  }
-                }}
-              >
-                {processedContent}
-              </ReactMarkdown>
+              <CitationMarkdown
+                content={message.content}
+                sources={message.sources}
+                onCitationClick={onCitationClick}
+                variant="chat"
+              />
               {isStreaming && (
                 <span
                   aria-hidden

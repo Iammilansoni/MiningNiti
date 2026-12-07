@@ -192,6 +192,18 @@ export interface SafetyAnalytics {
     violation_count: number;
 }
 
+export interface RecentViolation {
+    document_id: string;
+    document_title: string;
+    file_name: string;
+    hazard_type: string;
+    severity: string;
+    description: string;
+    regulation: string;
+    detected_at: string;
+    compliance_status: string;
+}
+
 export interface DocumentAnalytics {
     uploads_by_day: { date: string; count: number }[];
     by_category: CategoryCount[];
@@ -261,8 +273,8 @@ async function fetchWithAuth(
     }
 
     const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(options.headers as Record<string, string>),
     };
 
@@ -300,6 +312,12 @@ export const getSafetyAnalytics = async (getToken: GetToken): Promise<SafetyAnal
     return fetchWithAuth(`${API_V1}/analytics/safety`, getToken);
 };
 
+export const getRecentViolations = (
+    getToken: GetToken,
+    limit = 20
+): Promise<{ violations: RecentViolation[]; total: number }> =>
+    fetchWithAuth(`${API_V1}/analytics/violations?limit=${limit}`, getToken);
+
 // ─────────────────────────────────────────────
 // Documents
 // ─────────────────────────────────────────────
@@ -326,6 +344,15 @@ export const getDocuments = async (
 
 export const getDocument = (documentId: string, getToken: GetToken): Promise<Document> =>
     fetchWithAuth(`${API_V1}/documents/${documentId}`, getToken);
+
+export const uploadDocument = (file: File, getToken: GetToken): Promise<Document> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return fetchWithAuth(`${API_V1}/upload`, getToken, {
+        method: 'POST',
+        body: formData,
+    });
+};
 
 /** Create a document from an UploadThing file URL */
 export const createDocument = (
