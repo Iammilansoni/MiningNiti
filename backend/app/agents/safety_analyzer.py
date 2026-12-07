@@ -7,7 +7,7 @@ Processes up to 15000 chars of document content (vs 5000 in v1).
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from app.agents.base import BaseAgent, get_secondary_provider
 from app.schemas.agents import SafetyAnalyzerOutput

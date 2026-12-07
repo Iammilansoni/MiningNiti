@@ -3,47 +3,14 @@ Document Schemas
 Pydantic models for document API requests and responses
 """
 
-from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
+from app.models.document import ComplianceStatus as ComplianceStatus
+from app.models.document import DocumentCategory as DocumentCategory
+from app.models.document import DocumentStatus as DocumentStatus
 from app.schemas.common import UtcDatetime
-
-
-class DocumentCategory(str, Enum):
-    """Document category enum matching the model"""
-
-    SAFETY_PROTOCOL = "safety_protocol"
-    EQUIPMENT_MANUAL = "equipment_manual"
-    REGULATORY = "regulatory"
-    INCIDENT_REPORT = "incident_report"
-    GEOLOGICAL = "geological"
-    ENVIRONMENTAL = "environmental"
-    TRAINING = "training"
-    PERMIT = "permit"
-    MAINTENANCE = "maintenance"
-    OTHER = "other"
-
-
-class DocumentStatus(str, Enum):
-    """Document processing status"""
-
-    PENDING = "pending"
-    PROCESSING = "processing"
-    ANALYZING = "analyzing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
-class ComplianceStatus(str, Enum):
-    """Safety compliance status"""
-
-    COMPLIANT = "compliant"
-    WARNING = "warning"
-    VIOLATION = "violation"
-    PENDING = "pending"
-    NOT_APPLICABLE = "not_applicable"
 
 
 class DocumentCreate(BaseModel):

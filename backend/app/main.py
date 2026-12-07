@@ -80,6 +80,7 @@ async def _recover_interrupted_work() -> None:
             use_lock = db.get_bind().dialect.name == "postgresql"
 
             if use_lock:
+                # WHY: pg_try_advisory_lock elects one worker replica at startup so interrupted jobs are not requeued N times.
                 acquired = db.execute(
                     text("SELECT pg_try_advisory_lock(:key)"),
                     {"key": _RECOVERY_LOCK_KEY},
@@ -322,7 +323,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler for unhandled errors"""
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
-    # This handler runs outside CORSMiddleware, so the headers are added by hand.
+    # WHY: unhandled exceptions bypass CORSMiddleware in Starlette's ServerErrorMiddleware, so CORS headers must be attached explicitly.
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={

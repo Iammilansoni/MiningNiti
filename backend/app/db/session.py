@@ -134,6 +134,7 @@ elif ASYNC_DATABASE_URL.startswith("sqlite"):
     _async_engine_args = {"echo": False}
     _async_connect_args = {}
 
+# shortcut: async_engine / get_async_db skeleton kept for planned async-endpoint migration; current handlers use sync SessionLocal.
 async_engine: Any = None
 AsyncSessionLocal: Any = None
 if _HAS_ASYNC_SA and create_async_engine is not None and async_sessionmaker is not None:

@@ -1,16 +1,16 @@
 """
 Jobs API Endpoints
-Background job status tracking
+Background job status tracking.
 """
 
 import logging
 from datetime import timezone
+from typing import Dict
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user_id
-from app.core.exceptions import NotFoundError
+from app.api.deps import get_current_user_id, get_owned_or_404
 from app.db.session import get_db
 from app.models.document import Document, DocumentStatus
 from app.schemas.common import JobStatusResponse
@@ -18,6 +18,20 @@ from app.schemas.common import JobStatusResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_ACTIVE_STATUSES = [
+    DocumentStatus.PENDING,
+    DocumentStatus.PROCESSING,
+    DocumentStatus.ANALYZING,
+]
+
+_JOB_STATUS_META: Dict[DocumentStatus, tuple[str, int]] = {
+    DocumentStatus.PENDING: ("pending", 0),
+    DocumentStatus.PROCESSING: ("processing", 30),
+    DocumentStatus.ANALYZING: ("processing", 70),
+    DocumentStatus.COMPLETED: ("completed", 100),
+    DocumentStatus.FAILED: ("failed", 0),
+}
 
 
 @router.get("/{job_id}", response_model=JobStatusResponse)
@@ -30,33 +44,8 @@ async def get_job_status(
     Get status of a background processing job.
     Currently jobs are tracked via document ID.
     """
-    # For now, job_id is document_id
-    document = (
-        db.query(Document)
-        .filter(Document.id == job_id, Document.user_id == user_id)
-        .first()
-    )
-
-    if not document:
-        raise NotFoundError("Job", job_id)
-
-    # Map document status to job status
-    status_map = {
-        DocumentStatus.PENDING: "pending",
-        DocumentStatus.PROCESSING: "processing",
-        DocumentStatus.ANALYZING: "processing",
-        DocumentStatus.COMPLETED: "completed",
-        DocumentStatus.FAILED: "failed",
-    }
-
-    # Calculate progress based on status
-    progress_map = {
-        DocumentStatus.PENDING: 0,
-        DocumentStatus.PROCESSING: 30,
-        DocumentStatus.ANALYZING: 70,
-        DocumentStatus.COMPLETED: 100,
-        DocumentStatus.FAILED: 0,
-    }
+    document = get_owned_or_404(db, Document, job_id, user_id, "Job")
+    job_status, progress = _JOB_STATUS_META.get(document.status, ("unknown", 0))
 
     result = None
     if document.status == DocumentStatus.COMPLETED:
@@ -69,8 +58,8 @@ async def get_job_status(
 
     return JobStatusResponse(
         job_id=str(document.id),
-        status=status_map.get(document.status, "unknown"),
-        progress=progress_map.get(document.status, 0),
+        status=job_status,
+        progress=progress,
         result=result,
         error=document.processing_error,
         created_at=document.created_at,
@@ -83,41 +72,27 @@ async def get_job_status(
 async def list_active_jobs(
     user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)
 ):
-    """
-    List all active (non-completed) processing jobs.
-    """
+    """List all active (non-completed) processing jobs."""
     active_docs = (
         db.query(Document)
         .filter(
             Document.user_id == user_id,
-            Document.status.in_(
-                [
-                    DocumentStatus.PENDING,
-                    DocumentStatus.PROCESSING,
-                    DocumentStatus.ANALYZING,
-                ]
-            ),
+            Document.status.in_(_ACTIVE_STATUSES),
         )
         .order_by(Document.created_at.desc())
         .all()
     )
 
-    jobs = []
-    for doc in active_docs:
-        progress = {
-            DocumentStatus.PENDING: 0,
-            DocumentStatus.PROCESSING: 30,
-            DocumentStatus.ANALYZING: 70,
-        }.get(doc.status, 0)
-
-        jobs.append(
+    return {
+        "jobs": [
             {
                 "job_id": str(doc.id),
                 "document_title": doc.title,
                 "status": doc.status.value,
-                "progress": progress,
+                "progress": _JOB_STATUS_META.get(doc.status, ("unknown", 0))[1],
                 "created_at": doc.created_at.replace(tzinfo=timezone.utc).isoformat(),
             }
-        )
-
-    return {"jobs": jobs, "count": len(jobs)}
+            for doc in active_docs
+        ],
+        "count": len(active_docs),
+    }

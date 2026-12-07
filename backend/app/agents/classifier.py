@@ -3,11 +3,10 @@ Classifier Agent
 Document classification for mining industry categories
 """
 
-import asyncio
 import logging
 from typing import Any, Dict, Optional
 
-from app.agents.base import BaseAgent, get_secondary_provider
+from app.agents.base import BaseAgent, groq_nim_providers
 from app.schemas.agents import ClassifierOutput
 
 logger = logging.getLogger(__name__)
@@ -30,15 +29,8 @@ class ClassifierAgent(BaseAgent):
     """
 
     def __init__(self):
-        # Groq's free tier (~8K TPM) is tight; fall back to NVIDIA NIM
-        # when rate-limited (if configured).
-        secondary = get_secondary_provider()
-        super().__init__(
-            model_name="openai/gpt-oss-120b",
-            provider="groq",
-            fallback_model=secondary[1] if secondary else None,
-            fallback_provider=secondary[0] if secondary else None,
-        )
+        # Groq primary with NVIDIA NIM fallback when configured (spreads 8K TPM limits).
+        super().__init__(**groq_nim_providers(prefer_nim=False))
 
     @property
     def system_prompt(self) -> str:

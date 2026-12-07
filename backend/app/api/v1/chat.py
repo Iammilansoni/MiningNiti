@@ -6,16 +6,15 @@ Chat sessions and AI conversations with RAG
 import logging
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import get_current_user_id
-from app.core.exceptions import NotFoundError
+from app.api.deps import get_current_user_id, get_owned_or_404
 from app.db.session import get_db
 from app.models.audit import AuditAction, create_audit_log
-from app.models.chat import ChatMessage, ChatSession
+from app.models.chat import ChatSession
 from app.schemas.chat import (
     ChatMessageResponse,
     ChatRequest,
@@ -119,15 +118,14 @@ async def get_chat_session(
     """
     Get chat session with all messages.
     """
-    session = (
-        db.query(ChatSession)
-        .filter(ChatSession.id == session_id, ChatSession.user_id == user_id)
-        .options(selectinload(ChatSession.messages))
-        .first()
+    session = get_owned_or_404(
+        db,
+        ChatSession,
+        session_id,
+        user_id,
+        "Chat session",
+        options=(selectinload(ChatSession.messages),),
     )
-
-    if not session:
-        raise NotFoundError("Chat session", str(session_id))
 
     messages = [
         ChatMessageResponse(
@@ -163,15 +161,14 @@ async def update_chat_session(
     """
     Update chat session title or document context.
     """
-    session = (
-        db.query(ChatSession)
-        .filter(ChatSession.id == session_id, ChatSession.user_id == user_id)
-        .options(selectinload(ChatSession.messages))
-        .first()
+    session = get_owned_or_404(
+        db,
+        ChatSession,
+        session_id,
+        user_id,
+        "Chat session",
+        options=(selectinload(ChatSession.messages),),
     )
-
-    if not session:
-        raise NotFoundError("Chat session", str(session_id))
 
     if request.title is not None:
         session.title = request.title
@@ -201,14 +198,7 @@ async def delete_chat_session(
     """
     Delete a chat session and all messages.
     """
-    session = (
-        db.query(ChatSession)
-        .filter(ChatSession.id == session_id, ChatSession.user_id == user_id)
-        .first()
-    )
-
-    if not session:
-        raise NotFoundError("Chat session", str(session_id))
+    session = get_owned_or_404(db, ChatSession, session_id, user_id, "Chat session")
 
     # Audit log
     audit = create_audit_log(

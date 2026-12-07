@@ -6,33 +6,24 @@ Document upload, management, and analysis
 import logging
 import os
 import uuid
-from datetime import datetime
-from typing import List, Optional
+from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.deps import audit_middleware, get_current_user, get_current_user_id
-from app.core.exceptions import NotFoundError
+from app.api.deps import get_current_user_id, get_owned_or_404
 from app.db.session import get_db
 from app.models.audit import AuditAction, create_audit_log
-from app.models.document import (
-    ComplianceStatus,
-    Document,
-    DocumentCategory,
-    DocumentStatus,
-)
-from app.models.user import User
+from app.models.document import Document, DocumentCategory, DocumentStatus
 from app.schemas.document import (
     DocumentAnalysisResponse,
     DocumentAnalysisResult,
     DocumentCreate,
     DocumentListResponse,
     DocumentResponse,
+    DocumentUploadResponse,
 )
-from app.schemas.document import DocumentStatus as SchemaDocumentStatus
-from app.schemas.document import DocumentUploadResponse
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +138,7 @@ async def create_document(
         id=str(document.id),
         title=document.title,
         file_name=document.file_name,
-        status=SchemaDocumentStatus.PENDING,
+        status=DocumentStatus.PENDING,
         job_id=str(document.id),  # Using doc ID as job ID for now
         message="Document uploaded successfully. AI analysis queued.",
     )
@@ -159,18 +150,8 @@ async def get_document(
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """
-    Get document details by ID.
-    """
-    document = (
-        db.query(Document)
-        .filter(Document.id == document_id, Document.user_id == user_id)
-        .first()
-    )
-
-    if not document:
-        raise NotFoundError("Document", str(document_id))
-
+    """Get document details by ID."""
+    document = get_owned_or_404(db, Document, document_id, user_id, "Document")
     return DocumentResponse(**document.to_dict())
 
 
@@ -193,14 +174,7 @@ async def get_document_file(
     is looked up by id *and* user_id, so a valid token for another account gets
     a 404 rather than someone else's file.
     """
-    document = (
-        db.query(Document)
-        .filter(Document.id == document_id, Document.user_id == user_id)
-        .first()
-    )
-
-    if not document:
-        raise NotFoundError("Document", str(document_id))
+    document = get_owned_or_404(db, Document, document_id, user_id, "Document")
 
     from fastapi.responses import Response
 
@@ -265,15 +239,7 @@ async def delete_document(
     """
     Delete a document and all associated data.
     """
-    document = (
-        db.query(Document)
-        .filter(Document.id == document_id, Document.user_id == user_id)
-        .first()
-    )
-
-    if not document:
-        raise NotFoundError("Document", str(document_id))
-
+    document = get_owned_or_404(db, Document, document_id, user_id, "Document")
     file_url = document.file_url
 
     # Create audit log before deletion
@@ -306,14 +272,7 @@ async def get_document_analysis(
     """
     Get AI analysis results for a document.
     """
-    document = (
-        db.query(Document)
-        .filter(Document.id == document_id, Document.user_id == user_id)
-        .first()
-    )
-
-    if not document:
-        raise NotFoundError("Document", str(document_id))
+    document = get_owned_or_404(db, Document, document_id, user_id, "Document")
 
     if document.status != DocumentStatus.COMPLETED:
         return DocumentAnalysisResponse(
@@ -352,14 +311,7 @@ async def reanalyze_document(
     """
     Trigger re-analysis of a document.
     """
-    document = (
-        db.query(Document)
-        .filter(Document.id == document_id, Document.user_id == user_id)
-        .first()
-    )
-
-    if not document:
-        raise NotFoundError("Document", str(document_id))
+    document = get_owned_or_404(db, Document, document_id, user_id, "Document")
 
     # Reset status and clear stale errors before re-queuing
     document.status = DocumentStatus.PENDING

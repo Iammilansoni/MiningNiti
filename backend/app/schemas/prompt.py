@@ -3,7 +3,7 @@ Prompt Schemas
 Pydantic models for custom prompt API requests and responses
 """
 
-from typing import List, Optional
+from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -43,10 +43,3 @@ class PromptResponse(BaseModel):
     updated_at: Optional[UtcDatetime] = None
 
     model_config = {"from_attributes": True}
-
-
-class PromptListResponse(BaseModel):
-    """Response model for listing prompts"""
-
-    prompts: List[PromptResponse]
-    total: int
