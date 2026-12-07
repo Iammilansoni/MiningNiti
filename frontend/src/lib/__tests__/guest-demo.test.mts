@@ -144,4 +144,29 @@ describe('guest-demo', () => {
     const userId = await resolveGuestDemoUserId(client);
     assert.equal(userId, 'user_raced_win');
   });
+
+  it('falls back to externalId-only createUser when email validation fails', async () => {
+    let calls = 0;
+    const client = makeMockClerkClient({
+      users: {
+        async getUserList() {
+          return { data: [] };
+        },
+        async createUser(params) {
+          calls += 1;
+          if (params.emailAddress) {
+            throw new Error('422 form_param_format_invalid');
+          }
+          return { id: 'user_external_only' };
+        },
+        async updateUser() {
+          return {};
+        },
+      },
+    });
+
+    const userId = await resolveGuestDemoUserId(client);
+    assert.equal(userId, 'user_external_only');
+    assert.equal(calls, 2);
+  });
 });
