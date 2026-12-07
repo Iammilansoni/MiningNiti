@@ -7,19 +7,16 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+import redis
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_id
+from app.config import settings
 from app.db.session import get_db
 from app.models.chat import ChatMessage, ChatSession
-from app.models.document import (
-    ComplianceStatus,
-    Document,
-    DocumentCategory,
-    DocumentStatus,
-)
+from app.models.document import ComplianceStatus, Document, DocumentStatus
 from app.schemas.analytics import (
     CategoryCount,
     DashboardStats,
@@ -32,13 +29,6 @@ from app.schemas.analytics import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-import json
-
-import redis
-
-from app.config import settings
 
 # Optional Redis client
 redis_client: Optional[redis.Redis]
@@ -315,32 +305,21 @@ async def get_safety_analytics(
             )
         )
 
-    # Compliance counts
-    compliant = (
-        db.query(Document)
-        .filter(
-            Document.user_id == user_id,
-            Document.compliance_status == ComplianceStatus.COMPLIANT,
+    # Single-query compliance breakdown matching /dashboard
+    compliance_counts = (
+        db.query(
+            func.count(
+                case((Document.compliance_status == ComplianceStatus.COMPLIANT, 1))
+            ).label("compliant"),
+            func.count(
+                case((Document.compliance_status == ComplianceStatus.WARNING, 1))
+            ).label("warnings"),
+            func.count(
+                case((Document.compliance_status == ComplianceStatus.VIOLATION, 1))
+            ).label("violations"),
         )
-        .count()
-    )
-
-    warnings = (
-        db.query(Document)
-        .filter(
-            Document.user_id == user_id,
-            Document.compliance_status == ComplianceStatus.WARNING,
-        )
-        .count()
-    )
-
-    violations = (
-        db.query(Document)
-        .filter(
-            Document.user_id == user_id,
-            Document.compliance_status == ComplianceStatus.VIOLATION,
-        )
-        .count()
+        .filter(Document.user_id == user_id)
+        .first()
     )
 
     return SafetyAnalytics(
@@ -348,9 +327,9 @@ async def get_safety_analytics(
         min_safety_score=stats.min,
         max_safety_score=stats.max,
         score_distribution=distribution,
-        compliant_count=compliant,
-        warning_count=warnings,
-        violation_count=violations,
+        compliant_count=compliance_counts.compliant if compliance_counts else 0,
+        warning_count=compliance_counts.warnings if compliance_counts else 0,
+        violation_count=compliance_counts.violations if compliance_counts else 0,
     )
 
 

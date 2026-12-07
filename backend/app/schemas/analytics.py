@@ -3,10 +3,9 @@ Analytics Schemas
 Pydantic models for dashboard and analytics endpoints
 """
 
-from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.schemas.common import UtcDatetime
 
@@ -113,30 +112,3 @@ class SafetyAnalytics(BaseModel):
 
     # Top issues
     top_safety_concerns: List[Dict[str, Any]] = []
-
-
-class EntityAnalytics(BaseModel):
-    """Named entity analytics"""
-
-    # Equipment mentioned
-    top_equipment: List[Dict[str, Any]] = (
-        []
-    )  # [{"name": "Caterpillar D11", "mentions": 25}]
-
-    # Locations
-    top_locations: List[Dict[str, Any]] = []
-
-    # Chemicals
-    chemicals_mentioned: List[Dict[str, Any]] = []
-
-    # Regulations referenced
-    regulations_cited: List[Dict[str, Any]] = []
-
-
-class AnalyticsSummary(BaseModel):
-    """Combined analytics summary"""
-
-    documents: DocumentAnalytics
-    safety: SafetyAnalytics
-    entities: EntityAnalytics
-    generated_at: UtcDatetime = Field(default_factory=datetime.utcnow)

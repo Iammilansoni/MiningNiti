@@ -7,17 +7,8 @@ Uploads file directly to backend and saves locally.
 import logging
 import os
 import uuid
-from datetime import datetime
 
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    Depends,
-    File,
-    HTTPException,
-    UploadFile,
-    status,
-)
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_id
@@ -26,7 +17,6 @@ from app.core.url_guard import build_storage_url
 from app.db.session import get_db
 from app.models.audit import AuditAction, create_audit_log
 from app.models.document import Document, DocumentStatus
-from app.schemas.document import DocumentStatus as SchemaDocumentStatus
 from app.schemas.document import DocumentUploadResponse
 
 logger = logging.getLogger(__name__)
@@ -194,7 +184,7 @@ async def upload_document(
         id=str(document.id),
         title=document.title,
         file_name=document.file_name,
-        status=SchemaDocumentStatus.PENDING,
+        status=DocumentStatus.PENDING,
         job_id=str(document.id),
         message="Document uploaded directly. AI analysis queued.",
     )

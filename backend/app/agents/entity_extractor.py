@@ -4,9 +4,9 @@ Mining-specific Named Entity Recognition
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from app.agents.base import BaseAgent, get_secondary_provider
+from app.agents.base import BaseAgent, groq_nim_providers
 from app.schemas.agents import EntityExtractorOutput
 
 logger = logging.getLogger(__name__)
@@ -26,21 +26,8 @@ class EntityExtractorAgent(BaseAgent):
     """
 
     def __init__(self):
-        # Use NVIDIA NIM primary with Groq fallback so extraction skips Groq's
-        # 8K TPM bottleneck whenever NVIDIA_API_KEY is configured.
-        secondary = get_secondary_provider()
-        if secondary:
-            super().__init__(
-                model_name=secondary[1],
-                provider=secondary[0],
-                fallback_model="openai/gpt-oss-120b",
-                fallback_provider="groq",
-            )
-        else:
-            super().__init__(
-                model_name="openai/gpt-oss-120b",
-                provider="groq",
-            )
+        # Prefer NVIDIA NIM when configured to spare Groq's 8K TPM budget, falling back to Groq.
+        super().__init__(**groq_nim_providers(prefer_nim=True))
 
     @property
     def system_prompt(self) -> str:

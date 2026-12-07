@@ -5,17 +5,16 @@ against regulatory documents to produce per-clause compliance matrices.
 """
 
 import logging
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user_id
+from app.api.deps import get_current_user_id, get_owned_or_404
 from app.db.session import get_db
 from app.models.audit import AuditAction, create_audit_log
 from app.models.compliance import AuditStatus, ComplianceAudit, ComplianceMatrixRow
-from app.models.document import Document, DocumentCategory, DocumentStatus
+from app.models.document import Document, DocumentStatus
 from app.schemas.compliance import (
     ComplianceAuditCreate,
     ComplianceAuditDetailResponse,
@@ -151,20 +150,9 @@ async def get_audit(
     db: Session = Depends(get_db),
 ):
     """Get a compliance audit with full matrix rows."""
-    audit = (
-        db.query(ComplianceAudit)
-        .filter(
-            ComplianceAudit.id == audit_id,
-            ComplianceAudit.user_id == user_id,
-        )
-        .first()
+    audit = get_owned_or_404(
+        db, ComplianceAudit, audit_id, user_id, "Audit", include_id_in_error=False
     )
-
-    if not audit:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Audit not found",
-        )
 
     rows = (
         db.query(ComplianceMatrixRow)
@@ -186,20 +174,9 @@ async def delete_audit(
     db: Session = Depends(get_db),
 ):
     """Delete a compliance audit and all its matrix rows."""
-    audit = (
-        db.query(ComplianceAudit)
-        .filter(
-            ComplianceAudit.id == audit_id,
-            ComplianceAudit.user_id == user_id,
-        )
-        .first()
+    audit = get_owned_or_404(
+        db, ComplianceAudit, audit_id, user_id, "Audit", include_id_in_error=False
     )
-
-    if not audit:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Audit not found",
-        )
 
     audit_title = audit.title
     db.delete(audit)
@@ -225,20 +202,9 @@ async def export_audit(
     db: Session = Depends(get_db),
 ):
     """Export audit results as structured JSON."""
-    audit = (
-        db.query(ComplianceAudit)
-        .filter(
-            ComplianceAudit.id == audit_id,
-            ComplianceAudit.user_id == user_id,
-        )
-        .first()
+    audit = get_owned_or_404(
+        db, ComplianceAudit, audit_id, user_id, "Audit", include_id_in_error=False
     )
-
-    if not audit:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Audit not found",
-        )
 
     rows = (
         db.query(ComplianceMatrixRow)

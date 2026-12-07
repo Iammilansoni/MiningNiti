@@ -103,10 +103,3 @@ class ChatSessionUpdateRequest(BaseModel):
 
     title: Optional[str] = Field(None, max_length=200)
     document_ids: Optional[List[str]] = None
-
-
-class SuggestedQuestion(BaseModel):
-    """AI-suggested follow-up question"""
-
-    question: str
-    category: Optional[str] = None  # safety, equipment, regulatory

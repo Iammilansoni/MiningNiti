@@ -131,6 +131,24 @@ def get_secondary_provider() -> Optional[tuple[str, str]]:
     return None
 
 
+def groq_nim_providers(prefer_nim: bool = False) -> Dict[str, Optional[str]]:
+    """Build primary/fallback provider kwargs shared across Groq + NVIDIA NIM agents."""
+    secondary = get_secondary_provider()
+    if prefer_nim and secondary:
+        return {
+            "model_name": secondary[1],
+            "provider": secondary[0],
+            "fallback_model": "openai/gpt-oss-120b",
+            "fallback_provider": "groq",
+        }
+    return {
+        "model_name": "openai/gpt-oss-120b",
+        "provider": "groq",
+        "fallback_model": secondary[1] if secondary else None,
+        "fallback_provider": secondary[0] if secondary else None,
+    }
+
+
 class BaseAgent(ABC):
     """
     Abstract base class for mining document intelligence agents.

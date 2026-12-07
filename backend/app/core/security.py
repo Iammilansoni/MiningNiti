@@ -207,8 +207,7 @@ async def verify_jwt_token(token: str) -> Dict[str, Any]:
                 "verify_exp": True,
                 "verify_nbf": True,
                 "verify_iss": bool(issuer),
-                # Clerk session tokens carry no 'aud' by default; authorization
-                # is enforced through 'azp' below instead.
+                # WHY: Clerk session tokens omit 'aud', so origin restriction relies on 'azp' alongside 'iss'.
                 "verify_aud": False,
             },
         )

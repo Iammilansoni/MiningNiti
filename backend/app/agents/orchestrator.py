@@ -53,6 +53,41 @@ logger = logging.getLogger(__name__)
 # giving up. So the outer layer is gone and the inner one is authoritative.
 
 
+def _unavailable_text(agent_label: str, exc: BaseException) -> str:
+    if isinstance(exc, QuotaExceededError):
+        provider = getattr(exc, "provider", "") or "the AI provider"
+        return (
+            f"{agent_label} unavailable — the {provider} account has "
+            "no quota left for this request. Click Re-analyze once "
+            "quota is restored."
+        )
+    return (
+        f"{agent_label} unavailable — the AI provider failed for this "
+        f"request ({str(exc)[:150]}). Click Re-analyze to try again."
+    )
+
+
+def _degraded_section(
+    agent_name: str,
+    exc: BaseException,
+    **defaults: Any,
+) -> Dict[str, Any]:
+    """Build a structured fallback section when one concurrent agent raises."""
+    is_quota = isinstance(exc, QuotaExceededError)
+    provider = getattr(exc, "provider", "") or "the provider"
+    logger.error(f"{agent_name} failed: {exc}")
+    return {
+        "error": str(exc),
+        "provider": getattr(exc, "provider", ""),
+        "quota_exceeded": is_quota,
+        "status": "quota_exceeded" if is_quota else "error",
+        "unavailable_reason": (
+            f"{provider} quota exhausted" if is_quota else f"{provider} error"
+        ),
+        **defaults,
+    }
+
+
 class AgentOrchestrator:
     """
     Multi-Agent Orchestrator for Document Intelligence.
@@ -165,74 +200,42 @@ class AgentOrchestrator:
                 (datetime.now(timezone.utc) - t1).total_seconds() * 1000
             )
 
-            # Handle per-agent exceptions gracefully.
-            #
-            # gather(return_exceptions=True) means one agent's provider dying
-            # never costs the other two: whatever classification, safety and
-            # entity work succeeded is still returned and still persisted. The
-            # failed section is replaced by a placeholder that says so.
-            def _quota_error_result(agent_name: str, exc: BaseException) -> dict:
-                is_quota = isinstance(exc, QuotaExceededError)
-                provider = getattr(exc, "provider", "") or "the provider"
-                logger.error(f"{agent_name} failed: {exc}")
-                return {
-                    "error": str(exc),
-                    "provider": getattr(exc, "provider", ""),
-                    "quota_exceeded": is_quota,
-                    "status": "quota_exceeded" if is_quota else "error",
-                    "unavailable_reason": (
-                        f"{provider} quota exhausted"
-                        if is_quota
-                        else f"{provider} error"
-                    ),
-                }
-
-            def _unavailable_text(agent_label: str, exc: BaseException) -> str:
-                if isinstance(exc, QuotaExceededError):
-                    provider = getattr(exc, "provider", "") or "the AI provider"
-                    return (
-                        f"{agent_label} unavailable — the {provider} account has "
-                        "no quota left for this request. Click Re-analyze once "
-                        "quota is restored."
-                    )
-                return (
-                    f"{agent_label} unavailable — the AI provider failed for this "
-                    f"request ({str(exc)[:150]}). Click Re-analyze to try again."
-                )
-
+            # Handle per-agent exceptions gracefully so one quota/provider failure
+            # preserves the remaining sections (persisted as partial analysis).
             safety: Dict[str, Any] = (
-                {
-                    **_quota_error_result("SafetyAnalyzerAgent", raw_safety),
-                    "score": None,
-                    "hazards": [],
-                    "recommendations": [
-                        _unavailable_text("Safety analysis", raw_safety)
-                    ],
-                }
+                _degraded_section(
+                    "SafetyAnalyzerAgent",
+                    raw_safety,
+                    score=None,
+                    hazards=[],
+                    recommendations=[_unavailable_text("Safety analysis", raw_safety)],
+                )
                 if isinstance(raw_safety, BaseException)
                 else raw_safety
             )
 
             entities: Dict[str, Any] = (
-                {
-                    **_quota_error_result("EntityExtractorAgent", raw_entities),
-                    "equipment": [],
-                    "chemicals": [],
-                    "locations": [],
-                    "personnel": [],
-                    "dates": [],
-                    "regulations": [],
-                }
+                _degraded_section(
+                    "EntityExtractorAgent",
+                    raw_entities,
+                    equipment=[],
+                    chemicals=[],
+                    locations=[],
+                    personnel=[],
+                    dates=[],
+                    regulations=[],
+                )
                 if isinstance(raw_entities, BaseException)
                 else raw_entities
             )
 
             summary: Dict[str, Any] = (
-                {
-                    **_quota_error_result("SummarizerAgent", raw_summary),
-                    "summary": _unavailable_text("Summary", raw_summary),
-                    "key_points": [],
-                }
+                _degraded_section(
+                    "SummarizerAgent",
+                    raw_summary,
+                    summary=_unavailable_text("Summary", raw_summary),
+                    key_points=[],
+                )
                 if isinstance(raw_summary, BaseException)
                 else raw_summary
             )

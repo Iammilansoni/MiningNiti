@@ -10,7 +10,7 @@ across multiple evidence chunks.
 import logging
 from typing import Any, Dict, List, Optional
 
-from app.agents.base import BaseAgent, get_secondary_provider
+from app.agents.base import BaseAgent, groq_nim_providers
 
 logger = logging.getLogger(__name__)
 
@@ -25,14 +25,8 @@ class ComplianceAuditorAgent(BaseAgent):
     """
 
     def __init__(self):
-        # Fall back to NVIDIA NIM if Groq hits rate limits.
-        secondary = get_secondary_provider()
-        super().__init__(
-            model_name="openai/gpt-oss-120b",
-            provider="groq",
-            fallback_model=secondary[1] if secondary else None,
-            fallback_provider=secondary[0] if secondary else None,
-        )
+        # Groq primary with NVIDIA NIM fallback when configured.
+        super().__init__(**groq_nim_providers(prefer_nim=False))
 
     @property
     def system_prompt(self) -> str:

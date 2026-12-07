@@ -4,11 +4,9 @@ Shared response models and utilities
 """
 
 from datetime import datetime, timezone
-from typing import Annotated, Any, Generic, List, Optional, TypeVar
+from typing import Annotated, Any, Optional
 
 from pydantic import BaseModel, BeforeValidator, Field
-
-T = TypeVar("T")
 
 
 def _stamp_utc_if_naive(value: Any) -> Any:
@@ -50,27 +48,6 @@ class HealthResponse(BaseModel):
     services: dict = Field(default_factory=dict)
 
 
-class ErrorResponse(BaseModel):
-    """Standard error response"""
-
-    error: str
-    code: str
-    details: Optional[dict] = None
-    timestamp: UtcDatetime = Field(default_factory=datetime.utcnow)
-
-
-class PaginatedResponse(BaseModel, Generic[T]):
-    """Generic paginated response wrapper"""
-
-    items: List[T]
-    total: int
-    page: int = 1
-    page_size: int = 20
-    total_pages: int
-    has_next: bool
-    has_prev: bool
-
-
 class JobStatusResponse(BaseModel):
     """Background job status response"""
 
@@ -82,11 +59,3 @@ class JobStatusResponse(BaseModel):
     created_at: UtcDatetime
     updated_at: Optional[UtcDatetime] = None
     completed_at: Optional[UtcDatetime] = None
-
-
-class SuccessResponse(BaseModel):
-    """Generic success response"""
-
-    success: bool = True
-    message: str = "Operation completed successfully"
-    data: Optional[Any] = None

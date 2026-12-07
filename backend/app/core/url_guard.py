@@ -197,17 +197,9 @@ def build_storage_url(key: str) -> str:
     return f"{STORAGE_SCHEME}://{key}"
 
 
-def resolve_storage_path(file_url: str) -> str:
-    """
-    Resolve an internal storage:// URL (or a legacy file:// URL from before this
-    guard existed) to a real path, confined to UPLOAD_DIR.
-
-    Traversal attempts and symlinks pointing outside the upload root are
-    rejected — realpath() is compared against the resolved upload root, so
-    `storage://../../etc/passwd` cannot escape.
-    """
+def _parse_storage_raw(file_url: str) -> str:
+    """Extract the raw key/path component from a storage:// or legacy file:// URL."""
     parsed = urlparse(file_url)
-
     if parsed.scheme == STORAGE_SCHEME:
         # storage://name.pdf parses as netloc='name.pdf', path=''
         raw = f"{parsed.netloc}{parsed.path}"
@@ -220,6 +212,19 @@ def resolve_storage_path(file_url: str) -> str:
 
     if not raw:
         raise UnsafeURLError("Storage URL is missing a key")
+    return raw
+
+
+def resolve_storage_path(file_url: str) -> str:
+    """
+    Resolve an internal storage:// URL (or a legacy file:// URL from before this
+    guard existed) to a real path, confined to UPLOAD_DIR.
+
+    Traversal attempts and symlinks pointing outside the upload root are
+    rejected — realpath() is compared against the resolved upload root, so
+    `storage://../../etc/passwd` cannot escape.
+    """
+    raw = _parse_storage_raw(file_url)
 
     upload_root = os.path.realpath(settings.UPLOAD_DIR)
 
@@ -251,17 +256,7 @@ def storage_key_from_url(file_url: str) -> str:
     Legacy file:// rows hold an absolute path; only its basename is meaningful
     as a key.
     """
-    parsed = urlparse(file_url)
-
-    if parsed.scheme == STORAGE_SCHEME:
-        raw = f"{parsed.netloc}{parsed.path}"
-    elif parsed.scheme == "file":
-        raw = parsed.path
-        if os.name == "nt" and raw.startswith("/"):
-            raw = raw[1:]
-    else:
-        raise UnsafeURLError(f"Not an internal storage URL: {parsed.scheme}")
-
+    raw = _parse_storage_raw(file_url)
     key = os.path.basename(raw)
     if not key:
         raise UnsafeURLError("Storage URL is missing a key")

@@ -11,12 +11,7 @@ from app.schemas.chat import (
     ChatSessionCreate,
     ChatSessionResponse,
 )
-from app.schemas.common import (
-    ErrorResponse,
-    HealthResponse,
-    JobStatusResponse,
-    PaginatedResponse,
-)
+from app.schemas.common import HealthResponse, JobStatusResponse
 from app.schemas.document import (
     DocumentAnalysisResponse,
     DocumentCreate,
@@ -44,7 +39,5 @@ __all__ = [
     "SafetyAnalytics",
     # Common
     "HealthResponse",
-    "ErrorResponse",
-    "PaginatedResponse",
     "JobStatusResponse",
 ]

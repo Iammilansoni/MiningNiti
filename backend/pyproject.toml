@@ -11,7 +11,6 @@ dependencies = [
     "python-dotenv>=1.0.1",
     "pydantic>=2.12.0",
     "pydantic-settings>=2.6.0",
-
     # Database & Vector Store
     "sqlalchemy>=2.0.40,<2.1.0",
     "psycopg[binary,pool]>=3.2.10",
@@ -20,46 +19,33 @@ dependencies = [
     "aiosqlite>=0.21.0",
     "pgvector>=0.3.6",
     "alembic>=1.14.0",
-
     # AI / LLM & Embeddings
     "google-generativeai>=0.8.6",
     "google-auth>=2.35.0",
     "google-api-python-client>=2.140.0",
     "openai>=1.50.0",
-
     # Data Processing & Local Embeddings / Reranker
     "numpy>=2.3.0",
     "scikit-learn>=1.7.0",
     "torch",
     "sentence-transformers>=3.0.0",
-
     # Document Parsing & OCR
     "pypdf>=4.2.0",
     "python-docx>=1.1.2",
-    "python-magic>=0.4.27",
     "pdfplumber>=0.11.10",
     "pytesseract>=0.3.13",
     "pdf2image>=1.17.0",
-
     # Caching & HTTP
     "redis>=7.1.0",
     "httpx>=0.27.2",
-    "aiofiles>=24.1.0",
-    "requests>=2.32.3",
     "slowapi>=0.1.9",
-
     # Security & Auth
     "cryptography>=46.0.3",
     "PyJWT[crypto]>=2.9.0",
-
-    # Utilities
-    "python-dateutil>=2.9.0",
     "tqdm>=4.66.4",
-
     # Production Server
     "gunicorn>=23.0.0",
     "httptools>=0.6.3",
-
     # Observability
     "langsmith>=0.2.0",
 ]
