@@ -17,6 +17,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.services.chunking import split_markdown_table
 from app.services.extractors import (
     BaseExtractor,
@@ -29,6 +31,8 @@ from app.services.extractors import (
     get_extractor,
 )
 from app.services.pdf_layout import PageExtraction, table_to_markdown
+
+pytestmark = pytest.mark.unit
 
 
 class TestBaseExtractor(unittest.TestCase):

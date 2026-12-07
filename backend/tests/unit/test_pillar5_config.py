@@ -15,6 +15,7 @@ import os
 import unittest
 from unittest.mock import patch
 
+import pytest
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
@@ -26,6 +27,8 @@ _BASE_REQUIRED = {
     "MISTRAL_API_KEY": "x",
     "CLERK_JWKS_URL": "https://clerk.example.com/.well-known/jwks.json",
 }
+
+pytestmark = pytest.mark.unit
 
 
 class TestPillar5Config(unittest.TestCase):

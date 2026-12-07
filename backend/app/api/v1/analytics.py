@@ -13,7 +13,7 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_id
-from app.config import settings
+from app.core.redis_client import create_redis_client
 from app.db.session import get_db
 from app.models.chat import ChatMessage, ChatSession
 from app.models.document import ComplianceStatus, Document, DocumentStatus
@@ -33,9 +33,7 @@ router = APIRouter()
 # Optional Redis client
 redis_client: Optional[redis.Redis]
 try:
-    redis_client = redis.Redis.from_url(
-        settings.REDIS_URL, decode_responses=True, socket_timeout=1
-    )
+    redis_client = create_redis_client(decode_responses=True, socket_timeout=1)
 except Exception:
     redis_client = None
 

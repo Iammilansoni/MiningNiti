@@ -133,12 +133,13 @@ jobs:
         run: uv run --no-sync python -m scripts.migrate
 
       - name: Run unit tests
+        # Run the full tests/unit/ directory directly so new unit test modules
+        # are never silently deselected by a marker filter.
         run: |
           uv run --no-sync pytest tests/unit/ -v --tb=short \
             --cov=app \
             --cov-report=xml \
-            --cov-report=term-missing \
-            -m "unit"
+            --cov-report=term-missing
 
       # Blocking. These run against the pgvector service container above via
       # DATABASE_URL (see tests/integration/conftest.py) rather than SQLite,

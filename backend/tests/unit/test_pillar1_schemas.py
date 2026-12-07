@@ -5,6 +5,8 @@ Verifies that all agent schemas parse valid data and gracefully handle malformed
 
 import unittest
 
+import pytest
+
 from app.schemas.agents import (
     ClassifierOutput,
     EntityExtractorOutput,
@@ -13,6 +15,8 @@ from app.schemas.agents import (
     SummarizerOutput,
 )
 from app.schemas.document import ComplianceStatus, DocumentCategory
+
+pytestmark = pytest.mark.unit
 
 
 class TestClassifierSchema(unittest.TestCase):

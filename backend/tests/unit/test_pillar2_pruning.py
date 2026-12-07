@@ -8,8 +8,12 @@ import sys
 import unittest
 from unittest.mock import MagicMock
 
+import pytest
+
 from app.agents.base import BaseAgent
 from app.services import hybrid_search
+
+pytestmark = pytest.mark.unit
 
 
 class TestPillar2Pruning(unittest.TestCase):

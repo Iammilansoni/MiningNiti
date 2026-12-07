@@ -195,15 +195,29 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
         services["database"] = f"unhealthy: {str(e)}"
 
     # Check Redis (if configured)
+    from app.core.redis_client import (
+        create_redis_client,
+        is_local_redis_url,
+        is_redis_configured,
+    )
+
     r = None
     try:
-        import redis
-
-        r = redis.from_url(settings.REDIS_URL)
-        r.ping()
-        services["redis"] = "healthy"
-    except Exception:
-        services["redis"] = "not_configured"
+        if not is_redis_configured():
+            services["redis"] = "not_configured"
+        else:
+            r = create_redis_client(decode_responses=False, socket_timeout=2.0)
+            if r is None:
+                services["redis"] = "not_configured"
+            else:
+                r.ping()
+                services["redis"] = "healthy"
+    except Exception as exc:
+        services["redis"] = (
+            "not_configured"
+            if is_local_redis_url()
+            else f"unhealthy: {type(exc).__name__}"
+        )
     finally:
         if r is not None:
             r.close()
