@@ -101,17 +101,6 @@ def table_to_markdown(table: List[List[Optional[str]]]) -> str:
 # ── OCR ────────────────────────────────────────────────────────────────────────
 
 
-def ocr_available() -> bool:
-    """True if both pytesseract and the Tesseract binary are usable."""
-    try:
-        import pytesseract
-
-        pytesseract.get_tesseract_version()
-        return True
-    except Exception:
-        return False
-
-
 def ocr_page(pdf_path: str, page_number: int) -> str:
     """
     OCR a single 1-indexed page of a PDF.

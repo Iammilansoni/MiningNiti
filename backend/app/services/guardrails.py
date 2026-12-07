@@ -1,16 +1,13 @@
 """
-MiningNiti Input/Output Guardrails
+MiningNiti Input Guardrails
 
-Validates user queries before they reach the RAG pipeline and
-verifies LLM outputs against source chunks for citation accuracy.
-
-Used by chat endpoints to prevent prompt injection, enforce length
-limits, and detect fabricated citations.
+Validates user queries before they reach the RAG pipeline to prevent
+prompt injection and enforce character limits.
 """
 
 import logging
 import re
-from typing import Any, Dict, List
+from typing import List
 
 from fastapi import HTTPException, status
 
@@ -46,18 +43,12 @@ _INJECTION_PATTERNS: List[str] = [
 
 _COMPILED_PATTERNS = [re.compile(p, re.IGNORECASE) for p in _INJECTION_PATTERNS]
 
-# ── Citation Extraction ────────────────────────────────────────────────────────
-
-_CITATION_PATTERN = re.compile(r"\[(\d+)\]")
-
 
 class MiningGuardrails:
     """
-    Input and output guardrails for the RAG chat pipeline.
+    Input guardrails for the RAG chat pipeline.
 
     validate_input: Detects prompt injection and enforces character limits.
-    verify_citations: Checks that numbered citations in LLM output map to
-                      actual source chunks.
     """
 
     MAX_QUERY_LENGTH: int = 1500
@@ -108,45 +99,3 @@ class MiningGuardrails:
                 )
 
         return query
-
-    @staticmethod
-    def verify_citations(
-        llm_output: str, source_chunks: List[Dict[str, Any]]
-    ) -> Dict[str, Any]:
-        """
-        Verify that numbered citations in the LLM output reference existing chunks.
-
-        Extracts all [N] patterns from the output text and checks whether each
-        index N (1-based) corresponds to a valid position in source_chunks.
-
-        Args:
-            llm_output: The raw text response from the LLM.
-            source_chunks: The list of retrieved context chunks sent to the LLM.
-
-        Returns:
-            Dict with keys:
-              - valid (bool): True if all citations map to existing chunks.
-              - citations_found (list[int]): All cited indices found.
-              - invalid_citations (list[int]): Indices that don't map to chunks.
-              - total_chunks (int): Length of source_chunks list.
-        """
-        matches = _CITATION_PATTERN.findall(llm_output)
-        citations_found = [int(m) for m in matches]
-
-        if not citations_found:
-            return {
-                "valid": True,
-                "citations_found": [],
-                "invalid_citations": [],
-                "total_chunks": len(source_chunks),
-            }
-
-        max_index = len(source_chunks)
-        invalid = [c for c in citations_found if c < 1 or c > max_index]
-
-        return {
-            "valid": len(invalid) == 0,
-            "citations_found": citations_found,
-            "invalid_citations": invalid,
-            "total_chunks": max_index,
-        }

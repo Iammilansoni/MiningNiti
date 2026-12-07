@@ -15,7 +15,8 @@ import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, List, Optional
+from enum import Enum
+from typing import Any, List, Optional, Type, TypeVar
 
 from app.config import settings
 
@@ -48,6 +49,18 @@ _orchestrator = AgentOrchestrator()
 
 # Gemini accepts up to 100 inputs per embed_content call.
 EMBED_BATCH_SIZE = 100
+
+_EnumT = TypeVar("_EnumT", bound=Enum)
+
+
+def _coerce_enum(enum_cls: Type[_EnumT], value: Any, default: _EnumT) -> _EnumT:
+    """Resolve a (str, Enum) member safely from LLM JSON, returning `default` on mismatch."""
+    if value is None:
+        return default
+    try:
+        return enum_cls(value)
+    except (ValueError, TypeError):
+        return default
 
 
 def _coerce_hazards(raw) -> list:
@@ -252,19 +265,10 @@ class DocumentService:
                 summary = results.get("summary", {})
 
                 # Classification
-                category_map = {
-                    "safety_protocol": DocumentCategory.SAFETY_PROTOCOL,
-                    "equipment_manual": DocumentCategory.EQUIPMENT_MANUAL,
-                    "regulatory": DocumentCategory.REGULATORY,
-                    "incident_report": DocumentCategory.INCIDENT_REPORT,
-                    "geological": DocumentCategory.GEOLOGICAL,
-                    "environmental": DocumentCategory.ENVIRONMENTAL,
-                    "training": DocumentCategory.TRAINING,
-                    "permit": DocumentCategory.PERMIT,
-                    "maintenance": DocumentCategory.MAINTENANCE,
-                }
-                document.category = category_map.get(
-                    classification.get("category"), DocumentCategory.OTHER
+                document.category = _coerce_enum(
+                    DocumentCategory,
+                    classification.get("category"),
+                    DocumentCategory.OTHER,
                 )
                 document.subcategory = classification.get("subcategory")
                 document.classification_confidence = float(
@@ -272,18 +276,15 @@ class DocumentService:
                 )
 
                 # Safety
-                status_map = {
-                    "compliant": ComplianceStatus.COMPLIANT,
-                    "warning": ComplianceStatus.WARNING,
-                    "violation": ComplianceStatus.VIOLATION,
-                }
                 document.safety_score = (
                     float(safety.get("score", 50))
                     if safety.get("score") is not None
                     else None
                 )
-                document.compliance_status = status_map.get(
-                    safety.get("status"), ComplianceStatus.PENDING
+                document.compliance_status = _coerce_enum(
+                    ComplianceStatus,
+                    safety.get("status"),
+                    ComplianceStatus.PENDING,
                 )
                 document.hazards_detected = _coerce_hazards(safety.get("hazards", []))
                 document.safety_recommendations = _coerce_str_list(

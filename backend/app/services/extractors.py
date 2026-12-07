@@ -8,15 +8,12 @@ context-aware answers that cite page numbers.
 """
 
 import asyncio
-import io
 import logging
 import os
 import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
-
-import httpx
 
 from app.config import settings
 from app.core.url_guard import (
@@ -194,6 +191,7 @@ class PDFExtractor(BaseExtractor):
 
     def _extract_with_layout(self, file_path: str) -> ExtractedDocument:
         """pdfplumber path: prose + Markdown tables + OCR for scanned pages."""
+        # WHY: pdfplumber + pypdf + pytesseract preserve MIT license compatibility (PyMuPDF/fitz is AGPL-3.0).
         import pdfplumber
 
         from app.services.pdf_layout import extract_page
@@ -436,21 +434,7 @@ async def download_and_extract(file_url: str, file_type: str) -> ExtractedDocume
         UnsafeURLError: if the URL is not fetchable safely
     """
     suffix = EXTENSION_MAP.get(file_type, ".tmp")
-    max_bytes = settings.MAX_FILE_SIZE_MB * 1024 * 1024
-
-    if is_internal_storage_url(file_url):
-        # Path is confined to UPLOAD_DIR by the guard; traversal is rejected.
-        try:
-            local_path = await asyncio.to_thread(resolve_storage_path, file_url)
-            file_bytes = await asyncio.to_thread(_read_capped, local_path, max_bytes)
-        except UnsafeURLError:
-            # The local copy is gone — the usual cause is a container restart
-            # wiping UPLOAD_DIR. Fall back to the durable copy and repopulate
-            # the local cache so subsequent reads are local again.
-            file_bytes = await _restore_from_durable_storage(file_url, max_bytes)
-    else:
-        # User-supplied URL: https only, public addresses only, size-capped.
-        file_bytes = await fetch_remote_file(file_url, max_bytes=max_bytes)
+    file_bytes = await load_document_bytes(file_url)
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         tmp.write(file_bytes)
