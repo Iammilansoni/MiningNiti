@@ -6,14 +6,12 @@ import { EntityMetrics } from '@/components/analytics/EntityMetrics';
 import { SafetyScoreChart } from '@/components/analytics/SafetyScoreChart';
 import { HazardsBreakdown } from '@/components/analytics/HazardsBreakdown';
 import { useQuery } from '@tanstack/react-query';
-import { getSafetyAnalytics, getDocumentAnalytics } from '@/lib/api';
+import { getSafetyAnalytics, getDocumentAnalytics, getRecentViolations } from '@/lib/api';
 import { useAuth } from '@clerk/nextjs';
 import { formatDistanceToNow } from 'date-fns';
 import { AlertTriangle, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/product/page-header';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
 export default function AnalyticsPage() {
   const { getToken } = useAuth();
@@ -54,16 +52,7 @@ export default function AnalyticsPage() {
     isFetching: isFetchingViolations,
   } = useQuery({
     queryKey: ['recent-violations'],
-    queryFn: async () => {
-      const token = await getToken();
-      const res = await fetch(`${API_BASE}/api/v1/analytics/violations?limit=20`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to load violations (${res.status})`);
-      }
-      return res.json();
-    },
+    queryFn: () => getRecentViolations(getToken, 20),
     staleTime: 30_000,
   });
 

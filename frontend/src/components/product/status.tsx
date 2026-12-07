@@ -71,3 +71,33 @@ export function StatusDot({ tone = 'neutral', pulse = false, className }: Status
     />
   );
 }
+
+const DOC_STATUS_CONFIG: Record<string, { label: string; tone: StatusTone; pulse?: boolean }> = {
+  completed: { label: 'Verified', tone: 'success' },
+  processing: { label: 'Processing', tone: 'info', pulse: true },
+  analyzing: { label: 'Analyzing', tone: 'warning', pulse: true },
+  failed: { label: 'Failed', tone: 'danger' },
+  pending: { label: 'Pending', tone: 'neutral' },
+};
+
+export function DocumentStatusBadge({ status, className }: { status: string; className?: string }) {
+  const cfg = DOC_STATUS_CONFIG[status] ?? { label: 'Pending', tone: 'neutral' as StatusTone };
+  return <StatusBadge label={cfg.label} tone={cfg.tone} pulse={cfg.pulse} className={className} />;
+}
+
+const AUDIT_STATUS_TONES: Record<string, StatusTone> = {
+  completed: 'success',
+  running: 'info',
+  pending: 'warning',
+  failed: 'danger',
+};
+
+export function AuditStatusBadge({ status, className }: { status: string; className?: string }) {
+  return (
+    <StatusBadge
+      label={status}
+      tone={AUDIT_STATUS_TONES[status] ?? 'neutral'}
+      className={className}
+    />
+  );
+}

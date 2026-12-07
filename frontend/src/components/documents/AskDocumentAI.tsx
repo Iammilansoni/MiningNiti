@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useChatStream } from '@/hooks/use-chat-stream';
 import { MessageSquare, Send, StopCircle, Sparkles, User, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Citation } from '@/components/ui/citation';
-import ReactMarkdown from 'react-markdown';
+import { Citation, CitationMarkdown } from '@/components/ui/citation';
 import dynamic from 'next/dynamic';
 import { PromptPickerMenu } from '@/components/prompts/PromptPickerMenu';
 
@@ -26,7 +25,7 @@ const SUGGESTIONS = [
   'What actions are recommended?',
 ];
 
-export function AskDocumentAI({ documentId, documentTitle, fileUrl }: Props) {
+export function AskDocumentAI({ documentId, documentTitle }: Props) {
   const { messages, isLoading, error, sendMessage, stopGeneration } = useChatStream();
   const [input, setInput] = React.useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -138,12 +137,14 @@ export function AskDocumentAI({ documentId, documentTitle, fileUrl }: Props) {
               {msg.role === 'assistant' ? (
                 <>
                   {msg.content ? (
-                    <AskMessageContent
-                      content={msg.content}
-                      sources={msg.sources}
-                      fileUrl={fileUrl}
-                      onCitationClick={handleCitationClick}
-                    />
+                    <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-p:my-1">
+                      <CitationMarkdown
+                        content={msg.content}
+                        sources={msg.sources}
+                        onCitationClick={handleCitationClick}
+                        variant="panel"
+                      />
+                    </div>
                   ) : (
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <div className="flex gap-1">
@@ -213,84 +214,6 @@ export function AskDocumentAI({ documentId, documentTitle, fileUrl }: Props) {
         initialPage={pdfViewerProps.initialPage}
         exactTextChunk={pdfViewerProps.exactTextChunk}
       />
-    </div>
-  );
-}
-
-// ── Inline citation rendering (same pattern as ChatMessage.tsx) ─────────────
-
-function AskMessageContent({
-  content,
-  sources,
-  fileUrl: docFileUrl,
-  onCitationClick,
-}: {
-  content: string;
-  sources?: any[];
-  fileUrl?: string;
-  onCitationClick: (fileUrl: string, page: number, exactTextChunk: string) => void;
-}) {
-  const processedContent = useMemo(() => {
-    if (!content) return '';
-    return content.replace(
-      /\[(.*?)\]/g,
-      (match, contentStr) => {
-        const parts = contentStr.split(',');
-        const fileCandidate = parts[0].trim();
-        let page = 1;
-
-        if (parts.length > 1) {
-          const pageMatch = parts[1].match(/\d+/);
-          if (pageMatch) page = parseInt(pageMatch[0], 10);
-        }
-
-        const source = sources?.find((s: any) =>
-          s.file_name.toLowerCase() === fileCandidate.toLowerCase() ||
-          s.document_title.toLowerCase() === fileCandidate.toLowerCase() ||
-          fileCandidate.toLowerCase().includes(s.file_name.toLowerCase())
-        );
-
-        if (source) {
-          return `[${contentStr}](citation://${encodeURIComponent(source.file_name)}/${page})`;
-        }
-        return match;
-      }
-    );
-  }, [content, sources]);
-
-  return (
-    <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-p:my-1">
-      <ReactMarkdown
-        urlTransform={(value) => value}
-        components={{
-          a: ({ href, children, ...props }) => {
-            if (href?.startsWith('citation://')) {
-              const parts = href.replace('citation://', '').split('/');
-              const file = decodeURIComponent(parts[0]);
-              const page = parseInt(parts[1], 10);
-
-              const source = sources?.find((s: any) => s.file_name.toLowerCase() === file.toLowerCase());
-
-              return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const docId = source?.document_id || '';
-                    if (docId) onCitationClick(docId, page, source?.exact_text_chunk || '');
-                  }}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium transition-all duration-200 mx-1 border cursor-pointer align-baseline bg-primary/20 text-blue-300 border-primary/30 hover:bg-primary/30 hover:shadow-[0_0_10px_rgba(59,130,246,0.3)] hover:-translate-y-[1px]"
-                  title="View in document"
-                >
-                  {children}
-                </button>
-              );
-            }
-            return <a className="text-blue-500 hover:underline font-medium" target="_blank" rel="noopener noreferrer" href={href} {...props}>{children}</a>;
-          },
-        }}
-      >
-        {processedContent}
-      </ReactMarkdown>
     </div>
   );
 }

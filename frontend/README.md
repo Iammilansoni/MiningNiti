@@ -24,9 +24,8 @@ All AI work happens in the FastAPI backend; this app renders it and streams from
 | Server state | TanStack Query v5 |
 | Client state | Zustand v5 |
 | Charts | Recharts v2 |
-| Motion | Framer Motion v12, Lenis smooth scroll |
+| Motion | Framer Motion v12 |
 | Documents | `react-pdf` v10, `react-dropzone`, `react-markdown` |
-| Forms | React Hook Form + Zod |
 
 ---
 
@@ -64,6 +63,7 @@ value on Vercel does nothing until you redeploy.
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint (`eslint .`) — a **blocking** check in CI |
+| `npm test` | Node.js unit tests (`node --test src/lib/__tests__/*.test.mts`) — **blocking** in CI |
 
 ---
 
@@ -81,7 +81,7 @@ src/
 │   ├── chat/ documents/ dashboard/ analytics/ prompts/ product/
 │   ├── layout/ settings/
 │   └── ui/              # shadcn/ui primitives
-├── hooks/               # use-chat-stream (SSE), use-mobile
+├── hooks/               # use-chat-stream (SSE)
 ├── lib/                 # api.ts (typed client + auth headers), document-file.ts, utils.ts
 ├── providers/           # QueryProvider (TanStack Query)
 ├── stores/              # uiStore (Zustand)
@@ -113,9 +113,7 @@ independently against Clerk's JWKS.
 
 ## Testing
 
-There is **no frontend test suite yet.** `npm run lint` and the production build
-are the only automated checks, and both gate CI. Backend tests live in
-[`../backend/tests/`](../backend/tests).
+Unit tests for shared query/polling helpers live in [`src/lib/__tests__/`](src/lib/__tests__) and run via `npm test`. Together with `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `npm audit --omit=dev --audit-level=high`, they gate frontend CI alongside backend tests in [`../backend/tests/`](../backend/tests).
 
 ---
 

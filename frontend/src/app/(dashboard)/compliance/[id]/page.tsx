@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getComplianceAuditDetail } from '@/lib/api';
 import { useAuth } from '@clerk/nextjs';
 import { SectionCard } from '@/components/product/section-card';
-import { StatusBadge } from '@/components/product/status';
+import { AuditStatusBadge } from '@/components/product/status';
 import {
   ArrowLeft, ShieldCheck, CheckCircle2, AlertTriangle,
   XCircle, ChevronDown, ChevronRight, FileText, MinusCircle,
@@ -90,16 +90,6 @@ export default function ComplianceDetailPage() {
     ? Math.round((audit.processed_clauses / audit.total_clauses) * 100)
     : 0;
 
-  const statusVariant = (s: string) => {
-    switch (s) {
-      case 'completed': return 'success' as const;
-      case 'running': return 'info' as const;
-      case 'pending': return 'warning' as const;
-      case 'failed': return 'danger' as const;
-      default: return 'neutral' as const;
-    }
-  };
-
   const clauseStatusIcon = (s: string) => {
     switch (s) {
       case 'compliant': return <CheckCircle2 className="size-4 text-green-500" />;
@@ -137,7 +127,7 @@ export default function ComplianceDetailPage() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">{audit.title}</h1>
             <div className="flex items-center gap-3 mt-2">
-              <StatusBadge tone={statusVariant(audit.status)} label={audit.status} />
+              <AuditStatusBadge status={audit.status} />
               {audit.status === 'running' && audit.total_clauses && (
                 <span className="text-sm text-muted-foreground">
                   {audit.processed_clauses}/{audit.total_clauses} clauses assessed

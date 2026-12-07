@@ -7,9 +7,9 @@ import { getDocuments, deleteDocument } from '@/lib/api';
 import { useAuth } from '@clerk/nextjs';
 import { formatDistanceToNow } from 'date-fns';
 import { SectionCard } from '@/components/product/section-card';
-import { StatusBadge } from '@/components/product/status';
+import { DocumentStatusBadge } from '@/components/product/status';
 import {
-  FileText, Search, Upload, Filter, MoreVertical,
+  FileText, Search, Upload, MoreVertical,
   Download, Trash, Eye, RefreshCw, AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -261,11 +261,7 @@ export default function DocumentsPage() {
                       )}
                     </td>
                     <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
-                      {doc.status === 'completed' && <StatusBadge label="Verified" tone="success" />}
-                      {doc.status === 'processing' && <StatusBadge label="Processing" tone="info" pulse />}
-                      {doc.status === 'failed' && <StatusBadge label="Failed" tone="danger" />}
-                      {doc.status === 'pending' && <StatusBadge label="Pending" tone="neutral" />}
-                      {doc.status === 'analyzing' && <StatusBadge label="Analyzing" tone="warning" pulse />}
+                      <DocumentStatusBadge status={doc.status} />
                     </td>
                     <td className="px-3 sm:px-6 py-4 text-muted-foreground hidden sm:table-cell whitespace-nowrap">
                       {formatDistanceToNow(new Date(doc.created_at), { addSuffix: true })}

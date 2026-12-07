@@ -5,8 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getDocument, getDocumentAnalysis, deleteDocument, reanalyzeDocument } from '@/lib/api';
 import { useAuth } from '@clerk/nextjs';
-import { formatDistanceToNow, format } from 'date-fns';
-import { StatusBadge } from '@/components/product/status';
+import { formatDistanceToNow } from 'date-fns';
+import { DocumentStatusBadge } from '@/components/product/status';
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/product/confirm-delete-dialog';
 import { toast } from 'sonner';
@@ -543,11 +543,7 @@ export default function DocumentDetailPage() {
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground break-words">{doc.title}</h1>
             <p className="text-muted-foreground text-sm mt-1 truncate">{doc.file_name}</p>
             <div className="flex items-center gap-3 mt-2 flex-wrap">
-              <StatusBadge
-                label={doc.status === 'completed' ? 'Verified' : doc.status === 'processing' ? 'Processing' : doc.status === 'failed' ? 'Failed' : doc.status === 'analyzing' ? 'Analyzing' : 'Pending'}
-                tone={doc.status === 'completed' ? 'success' : doc.status === 'processing' || doc.status === 'analyzing' ? 'info' : doc.status === 'failed' ? 'danger' : 'neutral'}
-                pulse={doc.status === 'processing' || doc.status === 'analyzing'}
-              />
+              <DocumentStatusBadge status={doc.status} />
               {doc.category && (
                 <span className="text-xs px-2.5 py-1 bg-muted border border-border rounded-full capitalize text-muted-foreground font-medium">
                   {doc.category.replace('_', ' ')}
