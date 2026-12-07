@@ -9,11 +9,9 @@ Production retrieval pipeline:
   4. Results grouped by document with page-level provenance
 """
 
-import asyncio
 import logging
-from typing import List, Optional
+from typing import Optional
 
-import google.generativeai as genai
 from fastapi import APIRouter, Depends
 from fastapi import Query as FastAPIQuery
 from sqlalchemy.orm import Session
@@ -21,37 +19,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user_id
 from app.config import settings
 from app.db.session import get_db
+from app.services.hybrid_search import generate_query_embedding, hybrid_search
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-# Configure Gemini for embeddings
-genai.configure(api_key=settings.GEMINI_API_KEY)
-
-
-async def _get_query_embedding(text_input: str) -> List[float]:
-    """Generate a query embedding using the configured Gemini embedding model.
-
-    output_dimensionality=768 is REQUIRED, not optional. The chunk_embedding
-    column is Vector(768); gemini-embedding-001 returns 3072 dimensions by
-    default. Omitting it produces a vector the pgvector cast rejects, and
-    hybrid_search swallows that failure — so the semantic arm silently
-    disappears and this endpoint degrades to lexical-only results with no
-    error anywhere. Keep this in sync with chat_service and document_service.
-    """
-    try:
-        result = await asyncio.to_thread(
-            genai.embed_content,
-            model=settings.EMBEDDING_MODEL,
-            content=text_input,
-            task_type="retrieval_query",
-            output_dimensionality=768,
-        )
-        return result["embedding"]
-    except Exception as e:
-        logger.error(f"Query embedding failed: {e}")
-        return []
 
 
 @router.get("")
@@ -81,7 +53,7 @@ async def semantic_search(
         return {"query": q, "results": [], "total": 0}
 
     # Generate query embedding
-    embedding = await _get_query_embedding(q.strip())
+    embedding = await generate_query_embedding(q.strip())
     if not embedding:
         return {
             "query": q,
@@ -91,8 +63,6 @@ async def semantic_search(
         }
 
     # Step 1: Hybrid search (over-fetch for reranking)
-    from app.services.hybrid_search import hybrid_search
-
     candidates = await hybrid_search(
         query_text=q.strip(),
         query_embedding=embedding,

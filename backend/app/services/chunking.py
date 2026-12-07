@@ -259,6 +259,7 @@ class ChunkingService:
         stays correct — every part came from that same span — at the cost of
         page ranges being no narrower than the original chunk's.
         """
+        # WHY: MAX_CHUNK_CHARS=4000 keeps oversized Markdown tables within gemini-embedding-001's ~2048-token limit.
         max_chars = settings.MAX_CHUNK_CHARS
         result: List[tuple] = []
 

@@ -13,7 +13,6 @@ Key improvements over v1:
   - Streaming support via generate_response_stream()
 """
 
-import asyncio
 import json
 import logging
 from dataclasses import dataclass
@@ -282,7 +281,7 @@ class ChatService:
             db.refresh(session)
 
         # 3. Load prior turns BEFORE persisting the new user message.
-        # This prevents autoflush or eager commits from replaying the live question as history.
+        # WHY: prevents SQLAlchemy autoflush or eager commits from replaying the live question as history.
         history = ChatService.load_session_history(db, session.id)
 
         # 4. Save user message
@@ -559,22 +558,10 @@ class ChatService:
     # ── Embedding ─────────────────────────────────────────────────────────────
 
     async def _get_embedding(self, text: str) -> List[float]:
-        """Get embedding for query text using Gemini."""
-        if not _HAS_GEMINI or not genai:
-            logger.error("Gemini SDK not available for embeddings")
-            return []
-        try:
-            result = await asyncio.to_thread(
-                genai.embed_content,
-                model=self.embedding_model,
-                content=text,
-                task_type="retrieval_query",
-                output_dimensionality=768,
-            )
-            return result["embedding"]
-        except Exception as e:
-            logger.error(f"Embedding generation failed: {e}")
-            return []
+        """Get 768-dim query embedding for retrieval."""
+        from app.services.hybrid_search import generate_query_embedding
+
+        return await generate_query_embedding(text, model_name=self.embedding_model)
 
     # ── Context Formatting ────────────────────────────────────────────────────
 

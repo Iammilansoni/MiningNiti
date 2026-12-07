@@ -313,3 +313,28 @@ async def hybrid_search(
     )
 
     return fused[:top_k]
+
+
+async def generate_query_embedding(
+    text_input: str, model_name: Optional[str] = None
+) -> List[float]:
+    """Generate a 768-dim retrieval_query embedding matching chunk_embedding Vector(768)."""
+    try:
+        import asyncio
+
+        import google.generativeai as genai
+
+        if getattr(settings, "GEMINI_API_KEY", None):
+            genai.configure(api_key=settings.GEMINI_API_KEY)
+        result = await asyncio.to_thread(
+            genai.embed_content,
+            model=model_name or settings.EMBEDDING_MODEL,
+            content=text_input,
+            task_type="retrieval_query",
+            # WHY: chunk_embedding is Vector(768), while gemini-embedding-001 defaults to 3072 dims.
+            output_dimensionality=768,
+        )
+        return result["embedding"]
+    except Exception as e:
+        logger.error(f"Query embedding failed: {e}")
+        return []
