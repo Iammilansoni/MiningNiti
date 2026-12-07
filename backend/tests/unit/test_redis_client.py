@@ -9,6 +9,7 @@ from app.core.redis_client import (
     is_local_redis_url,
     is_redis_configured,
     normalize_redis_url,
+    summarize_redis_error,
 )
 
 pytestmark = pytest.mark.unit
@@ -34,6 +35,10 @@ pytestmark = pytest.mark.unit
         (
             "redis://fly-123.upstash.io:6379?ssl=1&decode=keep",
             "rediss://fly-123.upstash.io:6379?decode=keep",
+        ),
+        (
+            "redis://fly-123.upstash.io:6379",
+            "rediss://fly-123.upstash.io:6379",
         ),
     ],
 )
@@ -129,3 +134,13 @@ def test_health_redis_status(
 
     assert resp.status_code == 200
     assert resp.json()["services"]["redis"] == expected_status
+
+
+def test_summarize_redis_error_redacts_secrets_and_classifies_causes():
+    err = ConnectionError("Error -2 connecting to secret-db.upstash.io:6379.")
+    summary = summarize_redis_error(err)
+    assert "secret-db" not in summary
+    assert "DNS lookup failed" in summary
+
+    tls_err = ConnectionError("Connection closed by server.")
+    assert "TLS/rediss://" in summarize_redis_error(tls_err)

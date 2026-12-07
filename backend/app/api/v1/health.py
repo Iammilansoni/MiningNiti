@@ -199,6 +199,7 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
         create_redis_client,
         is_local_redis_url,
         is_redis_configured,
+        summarize_redis_error,
     )
 
     r = None
@@ -216,7 +217,7 @@ async def health_check(response: Response, db: Session = Depends(get_db)):
         services["redis"] = (
             "not_configured"
             if is_local_redis_url()
-            else f"unhealthy: {type(exc).__name__}"
+            else f"unhealthy: {summarize_redis_error(exc)}"
         )
     finally:
         if r is not None:

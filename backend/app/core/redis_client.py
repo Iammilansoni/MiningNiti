@@ -14,10 +14,11 @@ def normalize_redis_url(raw_url: str) -> str:
     """
     Normalize Redis URLs for redis-py, including Upstash TLS endpoints.
 
-    # WHY: Upstash TLS uses the `rediss://` scheme; appending `?tls=true` passes
+    # WHY: Upstash TLS requires the `rediss://` scheme; appending `?tls=true` passes
     # an unknown `tls='true'` kwarg to `SSLConnection.__init__()` and raises
-    # TypeError on connect. Strip `tls`/`ssl` query flags cleanly and upgrade
-    # `redis://...?tls=true` to `rediss://`.
+    # TypeError on connect, while plain `redis://` to `*.upstash.io` fails with
+    # ConnectionError (`Connection closed by server`). Strip `tls`/`ssl` flags and
+    # upgrade Upstash or `?tls=true` `redis://` URLs to `rediss://`.
     """
     url = raw_url.strip()
     if not url:
@@ -30,10 +31,45 @@ def normalize_redis_url(raw_url: str) -> str:
         for key in ("tls", "ssl")
         for val in query.pop(key, [])
     )
+    host = (parsed.hostname or "").lower()
+    is_upstash = host.endswith(".upstash.io")
 
-    scheme = "rediss" if use_tls and parsed.scheme == "redis" else parsed.scheme
+    scheme = (
+        "rediss"
+        if parsed.scheme == "redis" and (use_tls or is_upstash)
+        else parsed.scheme
+    )
     cleaned_query = urlencode(query, doseq=True)
     return urlunparse(parsed._replace(scheme=scheme, query=cleaned_query))
+
+
+def summarize_redis_error(exc: Exception) -> str:
+    """
+    Summarize a Redis failure cleanly for /health without leaking hostnames,
+    ports, or credentials contained in raw exception strings.
+    """
+    kind = type(exc).__name__
+    msg = str(exc).lower()
+    if "closed by server" in msg or "eof" in msg:
+        return f"{kind} (connection closed; TLS/rediss:// required)"
+    if any(
+        tok in msg
+        for tok in (
+            "name or service not known",
+            "nodename nor servname",
+            "getaddrinfo",
+            "name resolution",
+            "error -2",
+            "error -3",
+            "error -5",
+        )
+    ):
+        return f"{kind} (DNS lookup failed; check endpoint)"
+    if any(tok in msg for tok in ("certificate", "ssl", "tls")):
+        return f"{kind} (TLS handshake failed)"
+    if "refused" in msg:
+        return f"{kind} (connection refused)"
+    return kind
 
 
 def is_local_redis_url(raw_url: Optional[str] = None) -> bool:
