@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SignIn } from '@clerk/nextjs';
 import { ArrowLeft, CheckCircle2, Shield, FileText, MessageSquare } from 'lucide-react';
 import Image from 'next/image';
+import { GuestDemoButton } from '@/components/auth/GuestDemoButton';
 
 export default function Page() {
   const features = [
@@ -82,6 +83,17 @@ export default function Page() {
             <p className="mt-2 text-[14px] text-white/45">
               Sign in to your workspace.
             </p>
+          </div>
+
+          <div className="mb-6">
+            <GuestDemoButton variant="auth" />
+            <div className="relative my-5 flex items-center">
+              <div className="flex-1 border-t border-white/10" />
+              <span className="px-3 text-[11px] uppercase tracking-wider text-white/35">
+                or sign in with email
+              </span>
+              <div className="flex-1 border-t border-white/10" />
+            </div>
           </div>
 
           {/*

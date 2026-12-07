@@ -178,6 +178,16 @@ async def get_document_file(
 
     from fastapi.responses import Response
 
+    if document.file_url.startswith("demo://") and document.content is not None:
+        return Response(
+            content=document.content.encode("utf-8"),
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": f'inline; filename="{document.file_name}"',
+                "Cache-Control": "private, max-age=300",
+            },
+        )
+
     from app.core.url_guard import UnsafeURLError
     from app.services.extractors import load_document_bytes
 

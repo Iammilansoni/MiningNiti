@@ -6,6 +6,7 @@ import { MiningNitiLogo } from '@/components/product/brand';
 import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
+import { GuestDemoButton } from '@/components/auth/GuestDemoButton';
 
 const NAV_ITEMS = [
   { href: '/#platform', label: 'Platform' },
@@ -59,6 +60,7 @@ export function Navbar() {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-3 shrink-0">
+            <GuestDemoButton variant="nav" label="Live Demo" />
             <Link
               href="/sign-in"
               className="text-[13px] font-medium text-white/50 hover:text-white/90 px-3 py-2 transition-colors"
@@ -105,6 +107,11 @@ export function Navbar() {
               </Link>
             ))}
             <div className="border-t border-white/6 mt-2 pt-3 flex flex-col gap-2 px-1">
+              <GuestDemoButton
+                variant="mobile"
+                label="Try Guest Demo"
+                onStarted={() => setMobileMenuOpen(false)}
+              />
               <Link
                 href="/sign-in"
                 className="flex items-center justify-center h-11 rounded-xl text-white/60 font-medium text-[14px] hover:text-white hover:bg-white/4 transition-colors"

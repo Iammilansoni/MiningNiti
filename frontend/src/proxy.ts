@@ -24,6 +24,7 @@ const isPublicRoute = createRouteMatcher([
   '/about',
   '/contact',
   '/privacy',
+  '/api/demo',
   '/sign-in(.*)',
   '/sign-up(.*)',
 ]);
