@@ -1,5 +1,6 @@
 export const GUEST_DEMO_EXTERNAL_ID = 'miningniti-guest-demo';
-export const GUEST_DEMO_EMAIL = 'guest-demo@miningniti.demo';
+// Use a real ICANN TLD (`.app`) — Clerk Production rejects `.demo` as invalid format (422).
+export const GUEST_DEMO_EMAIL = 'guest-demo@miningniti.vercel.app';
 export const GUEST_DEMO_TICKET_TTL_SECONDS = 120;
 
 export interface ClerkDemoClient {
@@ -11,7 +12,7 @@ export interface ClerkDemoClient {
     }): Promise<{ data: Array<{ id: string }> }>;
     createUser(params: {
       externalId: string;
-      emailAddress: string[];
+      emailAddress?: string[];
       firstName: string;
       lastName: string;
       skipPasswordRequirement: boolean;
@@ -60,8 +61,9 @@ export async function resolveGuestDemoUserId(
     return existingId;
   }
 
+  let created: { id: string };
   try {
-    const created = await client.users.createUser({
+    created = await client.users.createUser({
       externalId: GUEST_DEMO_EXTERNAL_ID,
       emailAddress: [GUEST_DEMO_EMAIL],
       firstName: 'Guest',
@@ -69,19 +71,32 @@ export async function resolveGuestDemoUserId(
       skipPasswordRequirement: true,
       skipLegalChecks: true,
     });
-    // Prevent shared visitors from deleting the demo account in Clerk's profile modal.
-    await client.users
-      .updateUser(created.id, { deleteSelfEnabled: false })
-      .catch(() => undefined);
-    return created.id;
   } catch (err) {
     // Concurrent first-time visitors can race to create the single shared guest user.
     const racedId = await findExistingGuestUserId(client);
     if (racedId) {
       return racedId;
     }
-    throw err;
+
+    // Some Clerk instances disable email requirements or enforce strict email rules; retry externalId-only.
+    try {
+      created = await client.users.createUser({
+        externalId: GUEST_DEMO_EXTERNAL_ID,
+        firstName: 'Guest',
+        lastName: 'Demo',
+        skipPasswordRequirement: true,
+        skipLegalChecks: true,
+      });
+    } catch {
+      throw err;
+    }
   }
+
+  // Prevent shared visitors from deleting the demo account in Clerk's profile modal.
+  await client.users
+    .updateUser(created.id, { deleteSelfEnabled: false })
+    .catch(() => undefined);
+  return created.id;
 }
 
 export async function issueGuestDemoTicket(
