@@ -22,7 +22,7 @@ from typing import Any, Dict, Optional
 
 import redis
 
-from app.config import settings
+from app.core.redis_client import create_redis_client
 
 logger = logging.getLogger(__name__)
 
@@ -39,9 +39,7 @@ _REQUIRED_SECTIONS = ("classification", "safety", "entities", "summary")
 # Mirrors the optional-Redis pattern used in app/api/v1/analytics.py.
 _client: Optional[redis.Redis]
 try:
-    _client = redis.Redis.from_url(
-        settings.REDIS_URL, decode_responses=True, socket_timeout=1
-    )
+    _client = create_redis_client(decode_responses=True, socket_timeout=1)
 except Exception:
     _client = None
 

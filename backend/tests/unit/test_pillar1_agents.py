@@ -10,6 +10,10 @@ import sys
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
+pytestmark = pytest.mark.unit
+
 # Ensure test runs even if optional packages are not installed globally in Python 3.14
 for mod in ["google.generativeai", "openai"]:
     if mod not in sys.modules:

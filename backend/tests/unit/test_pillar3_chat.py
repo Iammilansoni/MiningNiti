@@ -14,6 +14,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -27,6 +28,8 @@ from app.models.chat import ChatMessage, ChatSession
 from app.models.user import User
 from app.schemas.chat import ChatRequest
 from app.services.chat_service import CHAT_MODEL, ChatService, ChatTurnContext
+
+pytestmark = pytest.mark.unit
 
 
 class TestPillar3ChatService(unittest.TestCase):

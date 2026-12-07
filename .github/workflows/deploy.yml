@@ -50,6 +50,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
           GIT_SHA: ${{ github.sha }}
         run: |
           uv run --no-project --with "huggingface_hub>=0.25" python - <<'PY'
@@ -57,6 +58,14 @@ jobs:
           from huggingface_hub import HfApi
 
           api = HfApi(token=os.environ["HF_TOKEN"])
+          redis_url = os.environ.get("REDIS_URL", "").strip()
+          if redis_url:
+              api.add_space_secret(
+                  repo_id=os.environ["HF_SPACE_ID"],
+                  key="REDIS_URL",
+                  value=redis_url,
+              )
+              print("Synced REDIS_URL secret to HF Space")
           api.upload_folder(
               folder_path="backend",
               repo_id=os.environ["HF_SPACE_ID"],
