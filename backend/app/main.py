@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -313,7 +314,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={
             "error": "Validation failed",
             "code": "VALIDATION_ERROR",
-            "details": exc.errors(),
+            "details": jsonable_encoder(
+                exc.errors(), custom_encoder={BaseException: str}
+            ),
             "timestamp": datetime.now(timezone.utc).isoformat(),
         },
     )

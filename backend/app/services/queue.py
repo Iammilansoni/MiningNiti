@@ -3,7 +3,7 @@ In-Process Background Task Queues
 Lightweight bounded asyncio queues for document processing and compliance audits.
 """
 
-# shortcut: single-process in-memory queues with startup DB recovery; swap to Redis/Celery only if scaling past 1 replica.
+# Single-process in-memory queues with startup DB recovery for pending jobs.
 
 import asyncio
 import functools
@@ -32,8 +32,7 @@ class _LoopQueue:
         except RuntimeError:
             loop = None
 
-        # WHY: pytest TestClient spins up a new event loop per test; rebinding when the
-        # running loop changes prevents `Queue is bound to a different event loop`.
+        # Keep the queue synced with the running loop (TestClient uses a fresh loop per test).
         if self._queue is None or (loop is not None and self._loop is not loop):
             self._queue = asyncio.Queue()
             self._loop = loop
@@ -80,7 +79,7 @@ async def _run_worker(
     def _on_task_done(task: asyncio.Task[Any], item_id: str) -> None:
         in_flight.discard(task)
         semaphore.release()
-        # WHY: signal queue.task_done() only after the async job completes so queue.join() is accurate.
+        # Mark done only after the async job finishes so queue.join() stays accurate.
         queue.task_done()
         if not task.cancelled():
             exc = task.exception()

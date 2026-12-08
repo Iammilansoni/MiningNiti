@@ -98,13 +98,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg2://test_user:test_password@localhost:5432/miningniti_test
-      # All of GEMINI/GROQ/MISTRAL/CLERK_JWKS_URL are required Settings fields:
-      # anything that imports app.config raises without them. Placeholders are
-      # fine because no test this workflow runs makes a real provider call:
-      # every agent test injects a mock on the attribute its provider actually
-      # reads (`.client` for the OpenAI-compatible ones). tests/eval/
-      # test_rag_eval.py does make live LLM-judge calls and is deliberately
-      # not run here.
+      # Placeholders are sufficient because unit tests mock provider clients.
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_TEST || 'test-api-key-placeholder' }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_TEST || 'test-api-key-placeholder' }}
       MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY_TEST || 'test-api-key-placeholder' }}
@@ -127,36 +121,21 @@ jobs:
         run: uv sync --locked
 
       - name: Run Alembic migrations
-        # No longer continue-on-error: the chain now bootstraps a fresh
-        # database (revision 001 is a real baseline), so a failure here is a
-        # genuine break, not the expected state it used to be.
         run: uv run --no-sync python -m scripts.migrate
 
       - name: Run unit tests
-        # Run the full tests/unit/ directory directly so new unit test modules
-        # are never silently deselected by a marker filter.
         run: |
           uv run --no-sync pytest tests/unit/ -v --tb=short \
             --cov=app \
             --cov-report=xml \
             --cov-report=term-missing
 
-      # Blocking. These run against the pgvector service container above via
-      # DATABASE_URL (see tests/integration/conftest.py) rather than SQLite,
-      # which is what the "need real services" excuse used to be about - the
-      # services have been here all along. They were non-blocking while five
-      # of them failed binding PostgreSQL UUID columns under SQLite; that is
-      # fixed, so a failure here is now a real failure.
       - name: Run integration tests
         run: |
           uv run --no-sync pytest tests/integration/ -v --tb=short \
             -m "integration"
 
-      # ── Retrieval quality gate ────────────────────────────────────────────
-      # Blocking. Embeddings come from a local sentence-transformers model, so
-      # this needs no API keys and is deterministic. It exists because the
-      # lexical half of hybrid search was returning zero rows for the entire
-      # life of the feature and no test noticed.
+      # Local sentence-transformers embeddings keep the retrieval eval deterministic in CI.
       - name: Cache eval embedding model
         uses: actions/cache@v4
         with:

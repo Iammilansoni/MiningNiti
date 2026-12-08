@@ -4,6 +4,7 @@ Background job status tracking.
 """
 
 import logging
+import uuid
 from datetime import timezone
 from typing import Dict
 
@@ -36,7 +37,7 @@ _JOB_STATUS_META: Dict[DocumentStatus, tuple[str, int]] = {
 
 @router.get("/{job_id}", response_model=JobStatusResponse)
 async def get_job_status(
-    job_id: str,
+    job_id: uuid.UUID,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):

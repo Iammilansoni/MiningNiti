@@ -4,6 +4,7 @@ CRUD operations for user-defined AI prompts.
 """
 
 import logging
+import uuid
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends
@@ -73,7 +74,7 @@ async def create_prompt(
 
 @router.get("/{prompt_id}", response_model=PromptResponse)
 async def get_prompt(
-    prompt_id: str,
+    prompt_id: uuid.UUID,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
@@ -84,7 +85,7 @@ async def get_prompt(
 
 @router.put("/{prompt_id}", response_model=PromptResponse)
 async def update_prompt(
-    prompt_id: str,
+    prompt_id: uuid.UUID,
     request: PromptUpdate,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
@@ -104,7 +105,7 @@ async def update_prompt(
 
 @router.delete("/{prompt_id}")
 async def delete_prompt(
-    prompt_id: str,
+    prompt_id: uuid.UUID,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
