@@ -47,40 +47,7 @@
 
 ### Project history
 
-The original entry won **Smart India Hackathon 2023** (Ministry of Coal, judged by CMPDI) as a team prototype. **This repository is an independent, ground-up solo rebuild started in June 2025**—none of the 2023 hackathon code carried over.
-
-<details>
-<summary><b>Click to expand full Project History &amp; 2023 Prototype vs. Rebuild Comparison</b></summary>
-
-**Two separate builds — hackathon prototype vs. independent ground-up rebuild.**
-
-The original entry was built for **Smart India Hackathon 2023** (Nov–Dec 2023) against the Ministry of Coal problem statement, by a team, and **won at the national level**. CMPDI officials who judged the finals initiated follow-up discussions about deploying it at scale; those talks did not proceed. It was never deployed at CMPDI, and there is no ongoing institutional relationship.
-
-**This repository is not that codebase.** It is an independent, ground-up rebuild started in **June 2025** and developed solo since — a production system rather than a hackathon prototype. None of the 2023 code carried over, and that prototype was never under version control in a repository I can point to.
-
-|  | Origin | This repository |
-|---|---|---|
-| **When** | Nov–Dec 2023 | June 2025 – present |
-| **Who** | Team (SIH 2023) | Sole developer |
-| **Status** | Hackathon prototype | Live, deployed, continuously integrated |
-
-#### What changed
-
-> **Note:** the *Origin* column is from recollection — that prototype predates this repository and its code is not available to verify against. Every claim in the *This repository* column is checkable in the code.
-
-|  | SIH 2023 prototype | This repository |
-|---|---|---|
-| **Architecture** | Single-pass RAG chatbot, built on LangChain | 5 specialized agents — 4 running concurrently on upload, plus an on-demand compliance auditor |
-| **Orchestration** | LangChain chains | No agent framework — orchestration is hand-written on `asyncio.gather` with per-agent error isolation, quota-aware provider failover, and a content-addressed result cache |
-| **Retrieval** | FAISS vector search | Hybrid: `pgvector` cosine + PostgreSQL full-text, fused with Reciprocal Rank Fusion, then cross-encoder reranked (`top-20 → top-5`) |
-| **Models** | Open-source model with DPO, Gemini-backed | 3 LLM providers (Groq, NVIDIA NIM, Mistral) with quota-aware automatic failover; Gemini for embeddings |
-| **Evaluation** | — | Hit Rate@k / MRR / Recall@k / nDCG@k harness over a labelled golden set, running as a **blocking CI gate**; LangSmith tracing on the orchestrator, retrieval, and chat |
-| **Security** | — | Clerk JWT (RS256-pinned, JWKS caching, `azp` validation), prompt-injection guardrails, DNS-resolving SSRF guard, 120 req/min rate limiting |
-| **Tests** | — | 339 unit tests (398 collected, including integration and eval suites) |
-| **Stack** | Python backend, TypeScript frontend | FastAPI + PostgreSQL/pgvector (Python 3.14, `uv`) · Next.js 16 / React 19 |
-| **Deployment** | Local | Live on free-tier infrastructure, auto-deployed from `main` |
-
-</details>
+Started as a team prototype that won **Smart India Hackathon 2023** (Ministry of Coal, judged by CMPDI). This repository is a ground-up solo rebuild started in **June 2025** with FastAPI, pgvector hybrid search, and Next.js — replacing the original LangChain/FAISS prototype and deployed on free-tier infrastructure.
 
 ---
 
@@ -125,16 +92,11 @@ The original entry was built for **Smart India Hackathon 2023** (Nov–Dec 2023)
 
 ## Key Engineering Decisions
 
-Real failure modes shaped every major choice in MiningNiti:
-
-- **Hand-written async orchestration instead of LangChain:** Heavy agent frameworks hide control flow and retry behavior. Running `ClassifierAgent` first (so document category informs downstream prompts) and then fanning out `SafetyAnalyzer`, `EntityExtractor`, and `Summarizer` concurrently via `asyncio.gather()` keeps latency low and isolation clean—while Pydantic v2 schemas (`_generate_structured`) coerce messy LLM string outputs into valid models instead of crashing API responses.
-- **Quota-aware multi-provider routing with retries in one place:** Free-tier limits vary sharply (`Groq` caps around ~8K TPM). Routing `EntityExtractor` and `Summarizer` to **NVIDIA NIM** (`nvidia/nemotron-3.5-super-vl-120b-a12b`, with `enable_thinking: False` for fast JSON) with automatic fallback to `Groq`, while failing `Classifier` and `ComplianceAuditor` over from `Groq` to `NVIDIA NIM` on rate limits, keeps the pipeline resilient—and keeping retries strictly inside `BaseAgent._generate_json` eliminated a duplicate outer loop that used to multiply failures into up to `9` attempts per agent.
-- **Content-addressed caching that refuses to cache failures:** Keying Redis by `SHA-256(extracted_text) + PIPELINE_VERSION` lets duplicate uploads and restarted jobs skip all 4 LLM calls while automatically invalidating on prompt updates. `_is_cacheable()` checks every section and never stores degraded or rate-limited runs—so clicking *Re-analyze* genuinely retries rather than replaying a cached error for 7 days.
-- **Loud degradation instead of silent data corruption:** Re-analyzing skips re-extraction and re-embedding if chunk vectors already exist; partial agent failures save healthy sections alongside `processing_error` and `degraded_sections`; compliance quota errors are isolated as `status="error"` instead of inflating `missing` gaps; and `/api/v1/health` runs 60s-cached 1-token LLM pings rather than assuming `.env` keys work.
-- **Replacing silent `pg_trgm` zero-rows with `tsvector` + direct arm guards:** The original lexical arm matched `pg_trgm`'s `%` operator against 1,000-char chunks, scoring ~`0.13` below its `0.30` threshold and silently returning zero rows for months while cross-encoder reranking masked the gap on small test sets. Switching to a `STORED` `tsvector` GIN index (`ts_rank_cd`) plus direct CI guards on lookalike clauses (`30 CFR 75.323` vs `75.400`) proves both retrieval arms stay alive.
-- **Table-aware chunk splitting & locked 768-dim embeddings:** Mining regulations contain long tables without sentence periods—one 400-row table produced a `14,703`-char chunk that Gemini silently truncated. Splitting Markdown tables cleanly under `MAX_CHUNK_CHARS=4000` with repeated headers preserves every row, and setting `output_dimensionality=768` stops `gemini-embedding-001` (default `3072` dims) from failing `pgvector` inserts.
-- **One turn lifecycle for sync and streaming chat:** Routing both `/chat/send` and `/chat/stream` through `prepare_turn()` and `finalize_turn()` applies identical guardrails (`23` injection regexes, `1,500`-char cap), loads bounded history (`6` turns / `6,000` chars) *before* saving the incoming user turn to avoid SQLAlchemy autoflush prompt echo, and persists streamed replies before sending `done` + `session_id`.
-- **Advisory-lock crash recovery & hardened security edges:** Startup `scripts.migrate` runs Alembic + ensures HNSW/GIN indexes, then a PostgreSQL advisory lock (`pg_try_advisory_lock`) elects one worker to re-queue interrupted jobs cleanly across container restarts. Auth pins `PyJWT` to `RS256` + `azp` (avoiding `python-jose` CVEs), URL ingestion checks `ip.is_global` (blocking CGNAT `100.64/10` missed by legacy `is_private`), and config validators strip pasted newlines from API keys and fail fast on malformed `CLERK_JWKS_URL`s.
+- **Direct `asyncio.gather()` orchestration:** `ClassifierAgent` runs first so document category informs downstream prompts, then `SafetyAnalyzer`, `EntityExtractor`, and `Summarizer` run concurrently with Pydantic v2 schema validation and per-agent error isolation.
+- **Provider failover & Redis caching:** Agents fall back between Groq, NVIDIA NIM, and Mistral on rate limits, and Redis caches complete analyses by `SHA-256(text) + PIPELINE_VERSION` while refusing to cache failed or degraded runs.
+- **PostgreSQL full-text + pgvector RRF:** Switched the lexical arm from `pg_trgm` (which silently missed long chunks) to a `STORED` `tsvector` GIN index (`ts_rank_cd`) fused with cosine vector search and MiniLM cross-encoder reranking.
+- **Table-aware chunking & 768-dim embeddings:** Splits Markdown tables under `MAX_CHUNK_CHARS=4000` with repeated headers and uses `output_dimensionality=768` so `gemini-embedding-001` fits `pgvector` cleanly.
+- **Shared chat lifecycle & security checks:** Both `/chat/send` and `/chat/stream` share `prepare_turn()` / `finalize_turn()` with prompt-injection checks, bounded 6-turn history, Clerk RS256 JWKS verification, SSRF checks, and startup advisory-lock job recovery.
 
 ---
 
@@ -297,33 +259,30 @@ npm run dev
 
 ## Evaluation & Testing
 
-The backend test suite spans **398 collected tests** across unit tests (SQLite in-memory + mocked providers + pillar architecture suite), real PostgreSQL integration tests, retrieval quality metrics/harness, and Gemini-judged generation evals:
+The backend test suite has **91 core tests** across offline unit & external-boundary checks (39), real FastAPI + PostgreSQL integration tests (48), and retrieval metric checks (4), plus a 6-test corpus retrieval gate (`-m retrieval`) and optional Gemini-judged RAG checks:
 
 ```bash
 cd backend
 
-# Fast offline suite (unit + regression + 59 pillar architecture tests + Redis/demo tests + metric math)
-uv run pytest tests/unit/ -v
-uv run pytest tests/eval/test_retrieval_metrics.py -v -m unit
-uv run python -m unittest discover -s tests/unit -p "test_pillar*.py" -v
+# Offline unit & metric checks
+uv run pytest tests/unit/ tests/eval/test_retrieval_metrics.py -v
 
 # Formatting & import checks
 uv run black --check app/ tests/
 uv run isort --check-only app/ tests/
 
-# Real PostgreSQL + pgvector suites (start postgres container first)
+# PostgreSQL + pgvector suites (start postgres container first)
 docker compose up -d postgres
 uv run pytest tests/integration/ -v -m integration
 uv run pytest tests/eval/test_retrieval_eval.py -v -m retrieval
 
-# Gemini-judged generation eval (requires live GEMINI_API_KEY; live suite also needs Groq + DB)
+# Optional Gemini-judged generation eval (needs live API keys)
 uv run pytest tests/eval/test_rag_eval.py -v -m synthetic
-uv run pytest tests/eval/test_rag_eval.py -v -m live
 ```
 
-### Retrieval Quality Gate (CI-Enforced)
+### Retrieval Quality Check
 
-Evaluated deterministically in CI against a labelled 130-chunk mining corpus (`12` queries) using `all-MiniLM-L6-v2` so retrieval regressions fail builds without external API keys:
+Evaluated in CI against a 130-chunk mining corpus (`12` queries) using `all-MiniLM-L6-v2` so retrieval regressions fail builds without external API keys:
 
 | Metric | What It Checks | CI Floor | Measured |
 |---|---|---|---|
@@ -332,20 +291,14 @@ Evaluated deterministically in CI against a labelled 130-chunk mining corpus (`1
 | **Recall@5** | Fraction of relevant chunks surfaced | `0.85` | `0.958` |
 | **nDCG@5** | Clustering relevant hits at top ranks | `0.75` | `0.968` |
 
-> **Why direct arm guards matter:** During hardening, stubbing the lexical search arm to return `[]` left all four aggregate metrics unchanged because dense vector over-fetch + cross-encoder reranking compensated on a 130-chunk corpus. Direct assertions (`test_lexical_arm_returns_rows`, `test_citation_lookalikes_are_distinguished` for `30 CFR 75.323` vs `75.400`) verify the full-text arm stays functional.
-
-**CI/CD gates (`.github/workflows/ci.yml`, `deploy.yml`):** Formatting (`black`, `isort`), `mypy` type checking (`mypy.ini` skips Torch internals), `bandit` security scanning, Alembic migration bootstrap, unit tests, PostgreSQL integration tests, the retrieval quality gate, frontend `eslint` + `npm test` + `next build` + production `npm audit --omit=dev --audit-level=high`, and Docker image builds (on `main`/`develop`) are all blocking. Pushes to `main` touching `backend/**` auto-deploy to HuggingFace Spaces.
-
 ---
 
 ## Trade-offs & Known Limitations
 
-- **Sync SQLAlchemy inside async endpoints:** Database calls use synchronous sessions, capping per-worker concurrency under heavy I/O (an unused async engine skeleton exists in `app/db/session.py` as the next refactor step).
-- **In-process background queue:** Document and compliance jobs run on semaphore-bounded, in-process `asyncio.Queue` workers rather than Redis/Celery workers—simple to deploy on single-instance free tiers, though queued jobs don't span multiple Gunicorn replicas (interrupted rows recover on restart via Postgres advisory locks).
-- **Document context windowing:** Upload agents classify/summarize from the document head + tail (`~15K` chars); full-document lookup relies on chunked RAG retrieval.
-- **Lexical scoring & corpus scale:** Full-text ranking uses PostgreSQL `ts_rank_cd`, not true BM25 (`pg_search`), and the CI golden set is a directional 130-chunk corpus.
-- **Lightweight frontend unit suite:** Added Node.js unit coverage for query cache/in-flight state helpers alongside ESLint and strict TypeScript compilation (`tsc`), while full interactive E2E Playwright specs remain next work.
-- **Supported formats:** PDF, DOCX, TXT, and images (PNG, JPEG, WEBP — plus TIFF/BMP when added to `ALLOWED_FILE_TYPES`) up to 50 MB.
+- **Sync SQLAlchemy sessions:** Database calls use synchronous sessions, keeping the setup simple on a single worker while bounding per-worker concurrency.
+- **In-process background queue:** Document and compliance jobs run on semaphore-bounded `asyncio.Queue` workers rather than Celery, so queued jobs don't span multiple replicas (interrupted rows recover on restart via Postgres advisory locks).
+- **Document context windowing:** Upload agents read the document head + tail (`~15K` chars); full-document questions use chunked RAG retrieval.
+- **Supported formats:** PDF, DOCX, TXT, and images (PNG, JPEG, WEBP) up to 50 MB.
 
 ---
 
@@ -377,7 +330,7 @@ MiningNiti/
 │   │   └── services/        # Hybrid search, reranker, extractors, chunker, cache, storage, queue, guardrails, compliance
 │   ├── alembic/             # Database migrations
 │   ├── scripts/             # Startup migration & helper scripts
-│   ├── tests/               # unit/ (339), integration/ (27), eval/ (32)
+│   ├── tests/               # unit/ (39), integration/ (48), eval/ (metrics + retrieval + synthetic)
 │   ├── pyproject.toml       # uv project config, CPU PyTorch index, lint settings
 │   ├── uv.lock              # Locked Python 3.14 dependency graph
 │   ├── Dockerfile           # Multi-stage production container
