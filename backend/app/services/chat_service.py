@@ -2,10 +2,10 @@
 Chat Service
 RAG-powered conversation with production-grade retrieval pipeline.
 
-Pipeline: Query → Embed → Hybrid Search (Vector + BM25) → Rerank → LLM
+Pipeline: Query → Embed → Hybrid Search (Vector + Full-Text) → Rerank → LLM
 
 Key improvements over v1:
-  - Hybrid search: pgvector cosine + pg_trgm BM25 via Reciprocal Rank Fusion
+  - Hybrid search: pgvector cosine + PostgreSQL tsvector full-text via Reciprocal Rank Fusion
   - Cross-encoder reranking: ms-marco-MiniLM-L-6-v2 for precise relevance
   - Similarity threshold: filters irrelevant chunks before context formatting
   - System prompt as system role: proper LLM message structure
@@ -109,8 +109,8 @@ class ChatService:
     Chat service with production RAG pipeline.
 
     Retrieval flow:
-      1. Embed query via Gemini text-embedding-004
-      2. Hybrid search: pgvector cosine similarity + pg_trgm BM25
+      1. Embed query via Gemini gemini-embedding-001 (768-dim)
+      2. Hybrid search: pgvector cosine similarity + PostgreSQL tsvector full-text
       3. Reciprocal Rank Fusion to merge results
       4. Cross-encoder reranking for precise relevance scoring
       5. Top-K chunks formatted as context for LLM
